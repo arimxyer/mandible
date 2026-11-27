@@ -292,20 +292,38 @@ impl Screen {
     }
 
     fn leave(&mut self) -> io::Result<()> {
-        let writer = self.term.backend_mut();
-        execute!(writer, DisableMouseCapture)?;
+        execute!(self.term.backend_mut(), DisableMouseCapture)?;
         if self.mode == ScreenMode::Fullscreen {
-            execute!(writer, LeaveAlternateScreen)?;
+            execute!(self.term.backend_mut(), LeaveAlternateScreen)?;
         }
-        if let Some(inline::Placement { area, cursor }) = self.inline {
+        if let Some(inline::Placement { area, cursor }) = self.exit_placement() {
             execute!(
-                writer,
+                self.term.backend_mut(),
                 MoveTo(0, area.y),
                 Clear(ClearType::FromCursorDown),
                 MoveTo(cursor.x, cursor.y)
             )?;
         }
         self.term.show_cursor()
+    }
+
+    /// Where the inline area is on the way out. After a resize it was not
+    /// placed for, the screen has reflowed, so the cursor is asked for: it
+    /// rests on the area's top row, parked there by [`Screen::draw`] and put
+    /// back there by leaving the alternate screen.
+    fn exit_placement(&self) -> Option<inline::Placement> {
+        let placement = self.inline?;
+        let size = terminal_size().unwrap_or(self.size);
+        if size == self.placed_for {
+            return Some(placement);
+        }
+        Some(match cursor_query::position(self.sink, CURSOR_REPLY_WAIT) {
+            Ok(top) => placement.at_top(top.y, size.width),
+            Err(error) => {
+                tracing::warn!(%error, "inline area: no cursor report on the way out");
+                placement.refit(size, self.height)
+            }
+        })
     }
 }
 

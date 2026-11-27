@@ -185,8 +185,9 @@ the cursor back where it was. `--review` always opens full-screen.
 mandible writes the cursor-position query to the stream it draws on and
 reads the reply from `/dev/tty`. When no reply arrives in 2 seconds, it
 opens full-screen and the footer says why. After each inline frame the
-hidden cursor rests on the area's top row. After a resize, mandible asks for
-it again, clears from that row down and places the area there.
+hidden cursor rests on the area's top row, and leaving the alternate screen
+puts it back there. After a resize, in either mode, mandible asks for it
+again before it places the area or clears it on quit.
 
 **Design principles.**
 

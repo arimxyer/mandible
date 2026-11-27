@@ -42,15 +42,27 @@ pub(super) fn place(cursor: Position, size: Size, height: Height) -> (Placement,
 impl Placement {
     /// The placement again from `top`, the row the terminal now reports for
     /// the area's old top row, and the line feeds that make room below it.
-    /// The cursor keeps its offset above the area.
     pub(super) fn moved_to(self, top: u16, size: Size, height: Height) -> (Placement, u16) {
-        let (mut placed, feeds) = place(Position::new(0, top), size, height);
+        let (placed, feeds) = place(Position::new(0, top), size, height);
+        let cursor = self.at_top(placed.area.y, size.width).cursor;
+        (Placement { cursor, ..placed }, feeds)
+    }
+
+    /// This placement with its top row at `top` on a screen `width` wide,
+    /// nothing scrolled. The cursor keeps its offset above the area.
+    pub(super) fn at_top(self, top: u16, width: u16) -> Placement {
         let above = self.area.y.saturating_sub(self.cursor.y);
-        placed.cursor = Position::new(
-            self.cursor.x.min(size.width.saturating_sub(1)),
-            placed.area.y.saturating_sub(above),
-        );
-        (placed, feeds)
+        Placement {
+            area: Rect {
+                y: top,
+                width,
+                ..self.area
+            },
+            cursor: Position::new(
+                self.cursor.x.min(width.saturating_sub(1)),
+                top.saturating_sub(above),
+            ),
+        }
     }
 
     /// The same placement on a resized screen: the area keeps its top row
@@ -139,5 +151,14 @@ mod tests {
             (near_bottom.area, near_bottom.cursor, feeds),
             (Rect::new(0, 12, 80, 12), Position::new(7, 11), 11)
         );
+    }
+
+    #[test]
+    fn quitting_after_a_reflow_clears_from_the_reported_row_without_scrolling() {
+        let (placed, _) = place(Position::new(7, 14), Size::new(100, 30), Height::Rows(15));
+        let exit = placed.at_top(3, 70);
+        assert_eq!(exit.area, Rect::new(0, 3, 70, 15));
+        assert_eq!(exit.cursor, Position::new(7, 2));
+        assert_eq!(placed.at_top(0, 70).cursor, Position::new(7, 0));
     }
 }
