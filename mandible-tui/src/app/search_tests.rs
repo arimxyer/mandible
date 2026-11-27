@@ -555,3 +555,69 @@ fn the_display_order_breaks_a_tie() {
     type_query(&mut app, "re");
     assert_eq!(selected_name(&app), "gre");
 }
+
+fn described(long: &str, description: &str) -> Entity {
+    let mut flag = Entity::flag_long(long, prov());
+    flag.description = Some(Text::sanitize(description));
+    flag
+}
+
+/// grep's context flags: the one named by the query sits third on the page.
+fn grep_like() -> CommandNode {
+    let mut grep = cmd("grep");
+    grep.entities = vec![
+        described("before-context", "print NUM lines of leading context"),
+        described("after-context", "print NUM lines of trailing context"),
+        described("context", "print NUM lines of output context"),
+    ];
+    let mut git = cmd("git");
+    let mut rebase = cmd("rebase");
+    rebase.entities = vec![
+        described("fixup", "like --squash, but drop the message"),
+        described("squash", "meld into the previous commit"),
+    ];
+    git.subcommands = vec![rebase];
+    let mut root = cmd("tools");
+    root.subcommands = vec![grep, git];
+    root
+}
+
+fn jump(query: &str, wide: bool) -> Option<mandible_core::FlagKey> {
+    let mut app = App::new("tools".to_string(), grep_like());
+    app.focus_search();
+    if wide {
+        app.cycle_search_mode();
+    }
+    type_query(&mut app, query);
+    app.selected_flag
+}
+
+#[test]
+fn a_word_typed_without_dashes_is_an_exact_name_for_the_flag() {
+    assert_eq!(jump("context", false), long("context"));
+    assert_eq!(jump("cont", false), long("context"));
+}
+
+#[test]
+fn wide_mode_jumps_to_a_name_match_before_a_description_higher_on_the_page() {
+    assert_eq!(jump("context", true), long("context"));
+    assert_eq!(jump("--squash", true), long("squash"));
+    assert_eq!(jump("--sq", true), long("squash"));
+}
+
+#[test]
+fn wide_mode_still_finds_a_flag_by_its_description_alone() {
+    assert_eq!(jump("meld", true), long("squash"));
+    assert_eq!(jump("leading", true), long("before-context"));
+}
+
+#[test]
+fn the_bar_counts_the_commands_still_being_read_while_a_query_is_typed() {
+    let mut app = App::new("tools".to_string(), grep_like());
+    app.mark_pending(vec!["tools".to_string(), "grep".to_string()]);
+    app.mark_pending(vec!["tools".to_string(), "git".to_string()]);
+    app.focus_search();
+    assert!(!screen(&app).contains("reading"), "no query, no note");
+    type_query(&mut app, "zz");
+    assert!(screen(&app).contains("search · names · reading 2 commands"));
+}

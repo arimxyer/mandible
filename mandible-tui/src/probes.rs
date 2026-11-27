@@ -216,6 +216,15 @@ impl Probes {
         )
     }
 
+    /// How many commands are in flight with no earlier result, so nothing
+    /// of theirs is searchable yet (docs/design.md §10 rule 17).
+    pub fn first_reads(&self) -> usize {
+        self.map
+            .values()
+            .filter(|probe| matches!(probe, Probe::Waiting { before: None, .. }))
+            .count()
+    }
+
     /// On a worker now.
     pub fn is_running(&self, path: &[String]) -> bool {
         matches!(
@@ -289,6 +298,18 @@ mod tests {
         probes.finish(p("a"), Outcome::TimedOut, none());
         assert!(probes.finished(&p("a")) && !probes.in_flight(&p("a")));
         assert_eq!(probes.outcome(&p("a")), Some(Outcome::TimedOut));
+    }
+
+    #[test]
+    fn only_a_command_with_nothing_read_yet_counts_as_a_first_read() {
+        let mut probes = Probes::new(KEPT_BUDGET_BYTES);
+        probes.queued(p("a"));
+        probes.queued(p("b"));
+        probes.finish(p("c"), Outcome::Parsed, none());
+        probes.queued(p("c"));
+        assert_eq!(probes.first_reads(), 2, "a re-read keeps its page");
+        probes.finish(p("a"), Outcome::Parsed, none());
+        assert_eq!(probes.first_reads(), 1);
     }
 
     #[test]

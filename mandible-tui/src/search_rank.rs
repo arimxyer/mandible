@@ -30,18 +30,25 @@ pub(crate) fn words(query: &str) -> Vec<String> {
 }
 
 /// The tier of the query's first word within one name, or `None` when the
-/// word is not in the name. `first` is the word as typed.
+/// word is not in the name. `first` is the word as typed. A word typed
+/// without dashes is compared with the name's dashes left off for the
+/// exact and prefix tiers, so `context` is an exact name for `--context`.
 fn name_tier(name: &str, first: &str) -> Option<Tier> {
     let lower = name.to_lowercase();
     let word = first.to_lowercase();
-    if lower == word {
-        return Some(if name == first {
+    let (bare, bare_lower) = if word.starts_with('-') {
+        (name, lower.as_str())
+    } else {
+        (name.trim_start_matches('-'), lower.trim_start_matches('-'))
+    };
+    if bare_lower == word {
+        return Some(if bare == first {
             Tier::ExactCase
         } else {
             Tier::Exact
         });
     }
-    if lower.starts_with(&word) {
+    if bare_lower.starts_with(&word) {
         return Some(Tier::Prefix);
     }
     let mut inside = false;
@@ -229,6 +236,28 @@ impl PagePositions {
         });
         page.get(key).copied().unwrap_or(usize::MAX)
     }
+}
+
+/// Wide mode's order: hits whose names carry the query first, in name
+/// mode's order, then the hits found only in other text, in wide mode's
+/// rank groups and page order (docs/design.md §10 rule 6).
+pub(crate) fn rank_wide(
+    root: &CommandNode,
+    grouped: Vec<(NodeRef, u8)>,
+    query: &str,
+    sorts: Sorts,
+) -> Vec<NodeRef> {
+    let all: Vec<NodeRef> = grouped.iter().map(|(hit, _)| hit.clone()).collect();
+    let mut out = rank_by_name(root, all, query, sorts);
+    let (rest, groups): (Vec<NodeRef>, Vec<u8>) = {
+        let named: std::collections::HashSet<&NodeRef> = out.iter().collect();
+        grouped
+            .into_iter()
+            .filter(|(hit, _)| !named.contains(hit))
+            .unzip()
+    };
+    out.extend(page_order_within_groups(root, rest, &groups, sorts.detail));
+    out
 }
 
 /// Wide mode's order with each command's entities of one rank group

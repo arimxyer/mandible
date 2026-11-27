@@ -2698,10 +2698,13 @@ findable, and how a match is shown in context.
    rule never loses a row that contains the query.
 6. Wide mode applies the same rule to the larger text: an entity's
    spellings, value name and description, or a command's name, aliases and
-   summary. A hit where every word starts a word ranks above one where a
-   word begins mid-word, and a name starting with the query ranks above
-   both. Entities of one command in the same rank group stand in page
-   order, so the jump lands on the topmost.
+   summary. A hit whose names carry every word ranks first, in name mode's
+   order (rule 9). Among the hits found only in other text, one where every
+   word starts a word ranks above one where a word begins mid-word.
+   Entities of one command in the same rank group stand in page order, so
+   the jump lands on the topmost. In grep, `context` lands on `--context`,
+   not on `--before-context`, whose description says "context" higher on
+   the page.
 7. Filtering preserves hierarchy: matching a node force-expands its
    ancestor chain and the tree renders normally with non-matching siblings
    hidden.
@@ -2713,7 +2716,9 @@ findable, and how a match is shown in context.
    name (letter for letter before apart from case: `-s` before `-S`), then
    a name that starts with the query, then a name where a word starts with
    it (the start of the name, or right after a `-` or `_`), then a name
-   that only contains it. A multi-word query is ranked by its first word.
+   that only contains it. A word typed without dashes is compared with the
+   name's leading dashes left off for the first two tiers, so `context` is
+   an exact name for `--context`. A multi-word query is ranked by its first word.
    Within a tier commands come before entities, then the shallower path
    comes first, then the tree's display order, then an entity's place on
    its command's page, top to bottom, and any remaining tie keeps the
@@ -2797,6 +2802,10 @@ findable, and how a match is shown in context.
     without a suggestion `Tab` does nothing. `Enter` is unchanged. The
     footer names `Tab accept` in place of `Tab pane` whenever the box has
     focus, with or without a suggestion.
+17. Reading. While a query is typed and commands are still being read for
+    the first time, the bar's title counts them: `search · names · reading
+    12 commands`. Search holds only what has been read (§5.2), so a query
+    with no match then may find one when the reading ends.
 
 **Why.** Revision 1 folded flag names into the parent command's
 haystack, so searching `--squash` selected `git rebase` rather than the

@@ -18,9 +18,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Style::default()
     };
     let title = format!(
-        " search {} {}  (/ switches) ",
-        app.glyphs.dot,
-        app.search_mode.label()
+        " search {dot} {mode}{reading}  (/ switches) ",
+        dot = app.glyphs.dot,
+        mode = app.search_mode.label(),
+        reading = reading_note(app),
     );
     let title = crate::sanitize::truncate_to_width_marker(
         &title,
@@ -67,6 +68,19 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         }
     }
     frame.render_widget(Paragraph::new(Line::from(spans)), inner);
+}
+
+/// ` · reading N commands` while a query is typed and commands it cannot
+/// search yet are still being read (docs/design.md §10 rule 17).
+fn reading_note(app: &App) -> String {
+    if app.search_query.trim().is_empty() {
+        return String::new();
+    }
+    match app.probes.first_reads() {
+        0 => String::new(),
+        1 => format!(" {} reading 1 command", app.glyphs.dot),
+        n => format!(" {} reading {n} commands", app.glyphs.dot),
+    }
 }
 
 /// The last characters of `text` that fit in `room` columns.

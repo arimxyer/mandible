@@ -4,7 +4,7 @@
 
 use crate::probes::{FillEnd, Outcome};
 use crate::search_ghost::Ghost;
-use crate::search_rank::{hit_path, page_order_within_groups, rank_by_name};
+use crate::search_rank::{hit_path, rank_by_name, rank_wide};
 use crate::tree::{flatten, TreeRow};
 use mandible_core::{resolve, CommandNode, NodeRef, Text};
 use mandible_extract::KeptProbes;
@@ -652,11 +652,12 @@ impl App {
             SearchMode::Name => {
                 rank_by_name(&self.root, self.search_index.results(), filter, self.sorts)
             }
-            SearchMode::Wide => {
-                let (hits, groups): (Vec<_>, Vec<_>) =
-                    self.search_index.results_grouped().into_iter().unzip();
-                page_order_within_groups(&self.root, hits, &groups, self.sorts.detail)
-            }
+            SearchMode::Wide => rank_wide(
+                &self.root,
+                self.search_index.results_grouped(),
+                filter,
+                self.sorts,
+            ),
         };
         if list.is_empty() {
             SearchHits::NoMatch
