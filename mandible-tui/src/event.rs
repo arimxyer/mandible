@@ -34,6 +34,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
         KeyCode::Tab => app.toggle_focus(),
         KeyCode::Char('t') => return app.toggle_raw_mode(),
         KeyCode::Char('r') => return Some(Effect::Refresh),
+        KeyCode::Char('f') => return Some(Effect::ToggleScreen),
         KeyCode::Char('w') => app.toggle_wrap(),
         KeyCode::Char('s') => app.sort_focused(),
         KeyCode::Esc => {

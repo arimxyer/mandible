@@ -104,9 +104,13 @@ pub fn new_app(tool: String, stub: mandible_core::CommandNode, sink: terminal::S
 /// Run the interactive TUI for `app` until the user quits. Always restores
 /// the terminal on the way out, even if the loop returns an error.
 pub fn run(mut app: App, sink: terminal::Sink) -> anyhow::Result<()> {
-    let mut term = terminal::init(sink).context("failed to initialize the terminal")?;
-    let result = run_loop(&mut term, &mut app, sink);
-    let restore_result = terminal::restore(sink).context("failed to restore the terminal");
+    let mut screen = terminal::Screen::open(sink, app.start_screen, app.inline_height)
+        .context("failed to initialize the terminal")?;
+    if let Some(notice) = screen.take_notice() {
+        app.notice.get_or_insert(notice);
+    }
+    let result = run_loop(&mut screen, &mut app);
+    let restore_result = screen.close().context("failed to restore the terminal");
     // The loop's own error wins over the restore's, as it did when this
     // was one `result.and(restore_result)` — but the restore has already
     // run either way, which is the part that matters.
@@ -130,9 +134,9 @@ pub fn run(mut app: App, sink: terminal::Sink) -> anyhow::Result<()> {
 /// review loop, `xtask/src/audit.rs`'s `cmd_review`, already takes this
 /// discipline seriously; this matches it).
 ///
-/// One terminal session spans the whole sample: `terminal::init`/`restore`
-/// run once here, not once per tool, so moving from one tool to the next
-/// never flashes back to a bare shell prompt.
+/// One terminal session spans the whole sample: the screen opens once
+/// here, full-screen, not once per tool, so moving from one tool to the
+/// next never flashes back to a bare shell prompt.
 pub fn run_review(dir: &Path, seed: u64) -> anyhow::Result<()> {
     let path = audit::verdict_path(dir, seed);
     let manifest = audit::load(&path)?;
@@ -148,11 +152,14 @@ pub fn run_review(dir: &Path, seed: u64) -> anyhow::Result<()> {
         return Ok(());
     }
 
-    let mut term =
-        terminal::init(terminal::Sink::Stdout).context("failed to initialize the terminal")?;
-    let result = run_review_loop(&mut term, dir, seed);
-    let restore_result =
-        terminal::restore(terminal::Sink::Stdout).context("failed to restore the terminal");
+    let mut screen = terminal::Screen::open(
+        terminal::Sink::Stdout,
+        mandible_core::config::ScreenMode::Fullscreen,
+        mandible_core::config::Height::default(),
+    )
+    .context("failed to initialize the terminal")?;
+    let result = run_review_loop(&mut screen, dir, seed);
+    let restore_result = screen.close().context("failed to restore the terminal");
     result.and(restore_result)
 }
 
@@ -168,7 +175,7 @@ fn version_mismatch(manifest_version: &str) -> Option<String> {
     ))
 }
 
-fn run_review_loop(term: &mut terminal::Term, dir: &Path, seed: u64) -> anyhow::Result<()> {
+fn run_review_loop(screen: &mut terminal::Screen, dir: &Path, seed: u64) -> anyhow::Result<()> {
     let path = audit::verdict_path(dir, seed);
     let mut manifest = audit::load(&path)?;
 
@@ -204,7 +211,7 @@ fn run_review_loop(term: &mut terminal::Term, dir: &Path, seed: u64) -> anyhow::
         let mut app = new_app(entry.tool.clone(), stub, terminal::Sink::Stdout);
         app.review = Some(review_overlay_for(&entry, remaining, total));
 
-        match run_loop(term, &mut app, terminal::Sink::Stdout)? {
+        match run_loop(screen, &mut app)? {
             LoopExit::Quit => break,
             // `--review` never turns `print_selection` on, so `Enter` is
             // the verdict key there and never the accept key. Ending the
@@ -281,11 +288,7 @@ fn record_skip(
     audit::save(path, manifest)
 }
 
-fn run_loop(
-    term: &mut terminal::Term,
-    app: &mut App,
-    sink: terminal::Sink,
-) -> anyhow::Result<LoopExit> {
+fn run_loop(screen: &mut terminal::Screen, app: &mut App) -> anyhow::Result<LoopExit> {
     let runner = Arc::new(Runner::new(default_tiers()));
     let resolved = resolve_tool(&app.tool);
     let warmer = Warmer::new();
@@ -338,9 +341,8 @@ fn run_loop(
         // draw, so the very first `↓` already has a real viewport rather
         // than waiting a frame.
         {
-            let size = term.size()?;
-            let area = ratatui::layout::Rect::new(0, 0, size.width, size.height);
-            let regions = layout::compute(area, app.focus);
+            screen.fit()?;
+            let regions = layout::compute(screen.area(), app.focus);
             app.tree_viewport = regions
                 .tree
                 .map(|rect| {
@@ -353,7 +355,7 @@ fn run_loop(
             app.follow_selection();
         }
 
-        term.draw(|frame| render::render(frame, app))?;
+        screen.draw(|frame| render::render(frame, app))?;
 
         if !event::poll(Duration::from_millis(100))? {
             probing::at_rest(app, &ctx);
@@ -382,7 +384,7 @@ fn run_loop(
                 if !claimed {
                     if let Some(effect) = tui_event::handle_key(app, key) {
                         if let Control::Exit(exit) =
-                            apply_effect(app, effect, &ctx, &mut session, sink)
+                            apply_effect(app, effect, &ctx, &mut session, screen)
                         {
                             warmer.cancel();
                             return Ok(exit);
@@ -391,11 +393,10 @@ fn run_loop(
                 }
             }
             Event::Mouse(mouse) => {
-                let size = term.size()?;
-                let area = ratatui::layout::Rect::new(0, 0, size.width, size.height);
-                let regions = layout::compute(area, app.focus);
+                let regions = layout::compute(screen.area(), app.focus);
                 if let Some(effect) = tui_event::handle_mouse(app, mouse, &regions) {
-                    if let Control::Exit(exit) = apply_effect(app, effect, &ctx, &mut session, sink)
+                    if let Control::Exit(exit) =
+                        apply_effect(app, effect, &ctx, &mut session, screen)
                     {
                         warmer.cancel();
                         return Ok(exit);
@@ -403,8 +404,8 @@ fn run_loop(
                 }
             }
             Event::Resize(_, _) => {
-                // Nothing to do: the next loop iteration re-renders at the
-                // new size automatically.
+                // Nothing to do: `Screen::fit` at the top of the next
+                // iteration follows the new size.
             }
             _ => {}
         }
@@ -419,7 +420,7 @@ fn run_loop(
         // map lookup that returns `None` unless the mode is on and this
         // node is genuinely unfetched.
         if let Some(effect) = app.raw_fetch_needed() {
-            if let Control::Exit(exit) = apply_effect(app, effect, &ctx, &mut session, sink) {
+            if let Control::Exit(exit) = apply_effect(app, effect, &ctx, &mut session, screen) {
                 warmer.cancel();
                 return Ok(exit);
             }
@@ -434,7 +435,7 @@ fn apply_effect(
     effect: Effect,
     ctx: &Ctx,
     session: &mut Session,
-    sink: terminal::Sink,
+    screen: &mut terminal::Screen,
 ) -> Control {
     match effect {
         Effect::Quit => return Control::Exit(LoopExit::Quit),
@@ -446,7 +447,7 @@ fn apply_effect(
             // To `sink`, not to stdout: the OSC-52 fallback writes an
             // escape sequence, and under `--print-selection` stdout is the
             // line the calling shell will run.
-            let status = match clipboard::copy(&text, sink) {
+            let status = match clipboard::copy(&text, screen.sink()) {
                 Ok(()) => format!("copied: {text}"),
                 Err(_) => format!("copy failed (clipboard unavailable): {text}"),
             };
@@ -462,6 +463,11 @@ fn apply_effect(
         Effect::FetchRaw(path) => {
             if !raw_view::serve(app, ctx.resolved, &path) {
                 app.mark_raw_pending(path);
+            }
+        }
+        Effect::ToggleScreen => {
+            if let Err(error) = screen.toggle() {
+                app.set_status(format!("could not switch screens: {error}"));
             }
         }
     }

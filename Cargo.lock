@@ -983,6 +983,7 @@ dependencies = [
  "mandible-core",
  "mandible-extract",
  "mandible-search",
+ "nix",
  "proptest",
  "ratatui",
  "strsim",

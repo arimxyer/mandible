@@ -102,9 +102,34 @@ pub struct Cli {
     /// refusal on privilege the user already brought. See spec §6 rule 10.
     #[arg(long)]
     pub allow_root: bool,
+
+    /// Open below the prompt, in `--height` rows. The default, unless
+    /// `[ui] start = "fullscreen"` in config.toml. `f` switches while open.
+    #[arg(long, conflicts_with = "fullscreen")]
+    pub inline: bool,
+
+    /// Open on the whole screen, as a full-screen TUI. `f` switches to
+    /// inline while open.
+    #[arg(long)]
+    pub fullscreen: bool,
+
+    /// The rows the inline area takes: a count like `20` or a share of the
+    /// terminal like `40%`. Overrides `[ui] height`; the default is `50%`.
+    #[arg(long, value_name = "ROWS|N%")]
+    pub height: Option<mandible_core::config::Height>,
 }
 
 impl Cli {
+    /// The screen mode `--inline` or `--fullscreen` asks for, if either.
+    pub fn screen_mode(&self) -> Option<mandible_core::config::ScreenMode> {
+        use mandible_core::config::ScreenMode;
+        match (self.inline, self.fullscreen) {
+            (true, _) => Some(ScreenMode::Inline),
+            (_, true) => Some(ScreenMode::Fullscreen),
+            _ => None,
+        }
+    }
+
     /// The tool name this invocation is ultimately about, whether given as
     /// the positional argument, as `--doctor`'s value, or as `--report`'s
     /// value. `--report` is checked first: if both diagnostic flags are

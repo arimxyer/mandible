@@ -98,6 +98,8 @@ pub enum Effect {
     /// [`App::print_selection`] is set, which no ordinary `mandible <tool>`
     /// session does.
     PrintSelection(String),
+    /// Switch between inline and full-screen (`f`, docs/design.md §2).
+    ToggleScreen,
 }
 
 /// One node's raw `--help` text, as far as the verbatim view has got.
@@ -352,6 +354,11 @@ pub struct App {
     /// existed — `→`/`Enter`/`l` all expand — which is the property
     /// `mandible-tui`'s own tests pin.
     pub print_selection: bool,
+    /// Where the session opens, from `[ui] start` or `--inline`/`--fullscreen`.
+    /// The runner reads it once; `f` switches after that.
+    pub start_screen: mandible_core::config::ScreenMode,
+    /// The inline area's rows, from `[ui] height` or `--height`.
+    pub inline_height: mandible_core::config::Height,
     /// `Some` for the duration of one tool's session inside `mandible
     /// --review`, `None` in the ordinary `mandible <tool>` path. Carries the
     /// tool's stratum, pre-tag suggestions, and sample progress for the
@@ -483,6 +490,8 @@ impl App {
             selected_flag_row: None,
             flag_target_source: None,
             print_selection: false,
+            start_screen: mandible_core::config::ScreenMode::default(),
+            inline_height: mandible_core::config::Height::default(),
             review: None,
             requested_path: None,
             sorts: crate::sort::Sorts::default(),

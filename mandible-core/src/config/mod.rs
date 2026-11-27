@@ -12,9 +12,11 @@
 //! panics, because it runs before the user has typed anything.
 
 mod colors;
+mod height;
 mod save;
 
 pub use colors::{ColorIndex, Role, Roles, NAMES as COLOR_NAMES};
+pub use height::Height;
 pub use save::{save, SaveError};
 
 use std::path::PathBuf;
@@ -121,6 +123,17 @@ impl Theme {
     }
 }
 
+word_setting! {
+    /// Where the interface opens: below the prompt or on the whole screen.
+    ScreenMode {
+        /// Below the prompt, in [`UiConfig::height`] rows.
+        #[default]
+        Inline = "inline",
+        /// On the terminal's alternate screen.
+        Fullscreen = "fullscreen",
+    }
+}
+
 /// `[ui]`: what the interface starts out doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UiConfig {
@@ -133,6 +146,10 @@ pub struct UiConfig {
     pub description_preview: bool,
     /// Force the ASCII glyph set.
     pub ascii: bool,
+    /// Open below the prompt or on the whole screen. `f` switches.
+    pub start: ScreenMode,
+    /// The rows the inline area takes.
+    pub height: Height,
 }
 
 impl Default for UiConfig {
@@ -142,6 +159,8 @@ impl Default for UiConfig {
             horizontal_scroll: false,
             description_preview: true,
             ascii: false,
+            start: ScreenMode::default(),
+            height: Height::default(),
         }
     }
 }
@@ -325,7 +344,7 @@ fn known_key(section: &str, key: &str) -> bool {
         (section, key),
         (
             "ui",
-            "raw_view" | "horizontal_scroll" | "description_preview" | "ascii"
+            "raw_view" | "horizontal_scroll" | "description_preview" | "ascii" | "start" | "height"
         ) | ("sort", "flags" | "commands")
             | ("colors", "theme")
     ) || (section == "colors" && Role::ALL.iter().any(|r| r.key() == key))
@@ -341,6 +360,8 @@ fn apply(config: &mut Config, section: &str, key: &str, item: &toml_edit::Item) 
         ("ui", "horizontal_scroll") => set(&mut config.ui.horizontal_scroll, flag),
         ("ui", "description_preview") => set(&mut config.ui.description_preview, flag),
         ("ui", "ascii") => set(&mut config.ui.ascii, flag),
+        ("ui", "start") => set(&mut config.ui.start, word.and_then(ScreenMode::from_word)),
+        ("ui", "height") => set(&mut config.ui.height, Height::from_item(item)),
         ("sort", "flags") => set(&mut config.sort.flags, word.and_then(FlagSort::from_word)),
         ("sort", "commands") => set(
             &mut config.sort.commands,

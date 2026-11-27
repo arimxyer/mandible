@@ -471,3 +471,29 @@ fn a_colour_is_saved_as_a_name_below_16_and_a_number_from_16() {
         .custom;
     assert_eq!((back.accent, back.group), (ColorIndex(14), ColorIndex(240)));
 }
+
+#[test]
+fn start_and_height_read_a_mode_and_rows_or_a_percentage() {
+    let ui = parse("[ui]\nstart = \"fullscreen\"\nheight = 20\n")
+        .config
+        .ui;
+    assert_eq!(
+        (ui.start, ui.height),
+        (ScreenMode::Fullscreen, Height::Rows(20))
+    );
+    let ui = parse("[ui]\nheight = \"40%\"\n").config.ui;
+    assert_eq!(
+        (ui.start, ui.height),
+        (ScreenMode::Inline, Height::Percent(40))
+    );
+    for bad in [
+        "height = 0",
+        "height = \"150%\"",
+        "height = \"tall\"",
+        "start = \"half\"",
+    ] {
+        let loaded = parse(&format!("[ui]\n{bad}\n"));
+        assert_eq!(loaded.config.ui, UiConfig::default(), "{bad}");
+        assert_eq!(loaded.problems.len(), 1, "{bad}");
+    }
+}

@@ -18,18 +18,31 @@
 //! `mandible-tui/tests/drawing_goes_through_the_sink.rs` is what keeps that
 //! true as the crate grows.
 
+use crossterm::cursor::MoveTo;
 use crossterm::event::{DisableMouseCapture, EnableMouseCapture};
 use crossterm::execute;
 use crossterm::terminal::{
-    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+    disable_raw_mode, enable_raw_mode, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen,
 };
+use mandible_core::config::{Height, ScreenMode};
 use ratatui::backend::CrosstermBackend;
-use ratatui::Terminal;
-use std::io::{self, IsTerminal, Stderr, Stdout};
+use ratatui::layout::{Rect, Size};
+use ratatui::{Frame, Terminal, TerminalOptions, Viewport};
+use std::io::{self, IsTerminal, Stderr, Stdout, Write};
 use std::time::{Duration, Instant};
 
+mod cursor_query;
+mod inline;
+
 /// A live terminal handle, backed by `crossterm`.
-pub type Term = Terminal<CrosstermBackend<SinkWriter>>;
+type Term = Terminal<CrosstermBackend<SinkWriter>>;
+
+/// How long the terminal gets to report its cursor before inline mode gives up.
+const CURSOR_REPLY_WAIT: Duration = Duration::from_secs(2);
+
+/// The footer line when inline mode could not start.
+const NO_CURSOR_REPORT: &str =
+    "inline mode needs the terminal to report its cursor; opened full-screen";
 
 /// Which stream the TUI draws on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,50 +114,226 @@ impl io::Write for SinkWriter {
     }
 }
 
-/// Enter raw mode, the alternate screen, and mouse capture on `sink`.
-/// Callers must pair this with [`restore`] on the *same* sink (ideally via
-/// a panic hook / drop guard in the binary) so a crash doesn't leave the
-/// user's terminal in raw mode.
-pub fn init(sink: Sink) -> io::Result<Term> {
-    enable_raw_mode()?;
-    let mut writer = sink.writer();
-    execute!(writer, EnterAlternateScreen, EnableMouseCapture)?;
-    let backend = CrosstermBackend::new(writer);
-    Terminal::new(backend)
+/// The terminal session: raw mode, mouse capture, and the area frames go
+/// in, below the prompt or on the alternate screen (docs/design.md §2).
+/// Open with [`Screen::open`] and always end with [`Screen::close`].
+pub struct Screen {
+    term: Term,
+    sink: Sink,
+    mode: ScreenMode,
+    height: Height,
+    size: Size,
+    inline: Option<inline::Placement>,
+    /// The terminal size `inline` was placed for.
+    placed_for: Size,
+    notice: Option<String>,
 }
 
-/// Leave raw mode, the alternate screen, and mouse capture. Safe to call
-/// even if [`init`] partially failed, and must be given the same `sink`
-/// [`init`] was — the sequences that undo the alternate screen have to
-/// reach the stream that entered it.
-///
-/// Order is load-bearing and the reverse of [`init`]: mouse capture is
-/// switched off and pending input drained *while the terminal is still
-/// raw*. The original order disabled raw mode first, leaving a window
-/// where the terminal was cooked but still reporting mouse motion — any
-/// movement during quit landed SGR report fragments (`35;24;9M…`) in the
-/// shell's input buffer, echoed after exit as garbage.
-///
-/// The drain eats those reports, and it waits for them rather than
-/// sampling once. The emulator processes the capture-off sequence
-/// asynchronously, so a report can still be on its way *after* the
-/// sequence was written: a zero-timeout drain finds an empty queue,
-/// returns, and the report arrives a millisecond later with nobody left
-/// to read it — the same litter, now from a narrower race. So each poll
-/// is given [`DRAIN_POLL`] to produce something, and the drain ends at
-/// the first poll that comes back empty. [`DRAIN_BUDGET`] caps the whole
-/// thing, because a terminal that never stops talking must not be able to
-/// stop mandible from exiting.
-///
-/// Safe to call when [`init`] never got as far as raw mode: `poll` on a
-/// stream that is not a terminal errors rather than blocking, and an
-/// error ends the drain.
-pub fn restore(sink: Sink) -> io::Result<()> {
+impl Screen {
+    /// Enter raw mode and mouse capture on `sink` and open in `mode`. Inline
+    /// opens full-screen instead when the terminal does not report its
+    /// cursor, and [`Screen::take_notice`] says so. A failed open turns raw
+    /// mode off again.
+    pub fn open(sink: Sink, mode: ScreenMode, height: Height) -> io::Result<Screen> {
+        enable_raw_mode()?;
+        Self::start(sink, mode, height).inspect_err(|_| {
+            let _ = execute!(sink.writer(), DisableMouseCapture, LeaveAlternateScreen);
+            let _ = disable_raw_mode();
+        })
+    }
+
+    fn start(sink: Sink, mode: ScreenMode, height: Height) -> io::Result<Screen> {
+        let size = terminal_size()?;
+        let (mode, inline, notice) = match mode {
+            ScreenMode::Fullscreen => (mode, None, None),
+            ScreenMode::Inline => match reserve(sink, size, height) {
+                Ok(placement) => (mode, Some(placement), None),
+                Err(error) => {
+                    tracing::warn!(%error, "inline mode unavailable");
+                    let notice = Some(NO_CURSOR_REPORT.to_string());
+                    (ScreenMode::Fullscreen, None, notice)
+                }
+            },
+        };
+        let mut writer = sink.writer();
+        if mode == ScreenMode::Fullscreen {
+            execute!(writer, EnterAlternateScreen)?;
+        }
+        execute!(writer, EnableMouseCapture)?;
+        let viewport = Viewport::Fixed(area_for(mode, inline, size));
+        let mut term =
+            Terminal::with_options(CrosstermBackend::new(writer), TerminalOptions { viewport })?;
+        term.clear()?;
+        Ok(Screen {
+            term,
+            sink,
+            mode,
+            height,
+            size,
+            inline,
+            placed_for: size,
+            notice,
+        })
+    }
+
+    /// The stream this screen draws on.
+    pub fn sink(&self) -> Sink {
+        self.sink
+    }
+
+    /// The rectangle frames are drawn in, in screen coordinates. Mouse
+    /// events arrive in the same coordinates.
+    pub fn area(&self) -> Rect {
+        area_for(self.mode, self.inline, self.size)
+    }
+
+    /// The footer line [`Screen::open`] left, if any. Given once.
+    pub fn take_notice(&mut self) -> Option<String> {
+        self.notice.take()
+    }
+
+    /// Draw one frame into [`Screen::area`]. Inline, the hidden cursor is
+    /// then parked on the area's top row, where [`Screen::fit`] finds it
+    /// after a resize reflows the screen.
+    pub fn draw(&mut self, render: impl FnOnce(&mut Frame)) -> io::Result<()> {
+        self.term.draw(render)?;
+        if self.mode == ScreenMode::Inline {
+            let top = self.area().y;
+            execute!(self.term.backend_mut(), MoveTo(0, top))?;
+        }
+        Ok(())
+    }
+
+    /// Follow a terminal resize. Does nothing while the size is unchanged.
+    pub fn fit(&mut self) -> io::Result<()> {
+        let size = terminal_size()?;
+        if size == self.size {
+            return Ok(());
+        }
+        self.size = size;
+        if self.mode == ScreenMode::Inline {
+            self.reanchor()?;
+        }
+        self.term.resize(self.area())
+    }
+
+    /// Place the inline area again after a resize. The terminal reflows the
+    /// parked cursor with the area's top row, so everything from the row it
+    /// reports down is the old frame and is cleared. Without a report, the
+    /// area keeps its row, moved up as far as the new size needs.
+    fn reanchor(&mut self) -> io::Result<()> {
+        let Some(old) = self.inline else {
+            return Ok(());
+        };
+        let (placement, clear_from, feeds) =
+            match cursor_query::position(self.sink, CURSOR_REPLY_WAIT) {
+                Ok(top) => {
+                    let (placement, feeds) = old.moved_to(top.y, self.size, self.height);
+                    (placement, top.y, feeds)
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "inline area: no cursor report after a resize");
+                    let placement = old.refit(self.size, self.height);
+                    (placement, placement.area.y, 0)
+                }
+            };
+        execute!(
+            self.term.backend_mut(),
+            MoveTo(0, clear_from),
+            Clear(ClearType::FromCursorDown)
+        )?;
+        feed(self.sink, feeds)?;
+        self.inline = Some(placement);
+        self.placed_for = self.size;
+        Ok(())
+    }
+
+    /// `f`: switch between inline and full-screen. The first switch to
+    /// inline asks for the cursor. When the terminal does not answer, the
+    /// screen stays full-screen and the error says why.
+    pub fn toggle(&mut self) -> io::Result<()> {
+        if self.mode == ScreenMode::Inline {
+            execute!(self.term.backend_mut(), EnterAlternateScreen)?;
+            self.mode = ScreenMode::Fullscreen;
+            return self.term.resize(self.area());
+        }
+        execute!(self.term.backend_mut(), LeaveAlternateScreen)?;
+        match self.inline {
+            None => match reserve(self.sink, self.size, self.height) {
+                Ok(placement) => {
+                    self.inline = Some(placement);
+                    self.placed_for = self.size;
+                }
+                Err(error) => {
+                    execute!(self.term.backend_mut(), EnterAlternateScreen)?;
+                    self.term.resize(self.area())?;
+                    return Err(error);
+                }
+            },
+            Some(_) if self.placed_for != self.size => self.reanchor()?,
+            Some(_) => {}
+        }
+        self.mode = ScreenMode::Inline;
+        self.term.resize(self.area())
+    }
+
+    /// Put the terminal back: mouse capture off, the alternate screen left,
+    /// the inline area cleared with the cursor where it was, raw mode off.
+    ///
+    /// Capture goes off and pending input is drained while still raw. In the
+    /// other order, mouse movement during quit put SGR report fragments
+    /// (`35;24;9M…`) on the shell's line. Each drain read waits
+    /// [`DRAIN_POLL`], because a report can arrive just after the capture-off
+    /// sequence, and the drain stops at [`DRAIN_BUDGET`].
+    pub fn close(mut self) -> io::Result<()> {
+        let result = self.leave();
+        drain_pending_input();
+        result.and(disable_raw_mode())
+    }
+
+    fn leave(&mut self) -> io::Result<()> {
+        let writer = self.term.backend_mut();
+        execute!(writer, DisableMouseCapture)?;
+        if self.mode == ScreenMode::Fullscreen {
+            execute!(writer, LeaveAlternateScreen)?;
+        }
+        if let Some(inline::Placement { area, cursor }) = self.inline {
+            execute!(
+                writer,
+                MoveTo(0, area.y),
+                Clear(ClearType::FromCursorDown),
+                MoveTo(cursor.x, cursor.y)
+            )?;
+        }
+        self.term.show_cursor()
+    }
+}
+
+fn terminal_size() -> io::Result<Size> {
+    crossterm::terminal::size().map(|(width, height)| Size::new(width, height))
+}
+
+fn area_for(mode: ScreenMode, inline: Option<inline::Placement>, size: Size) -> Rect {
+    match (mode, inline) {
+        (ScreenMode::Inline, Some(placement)) => placement.area,
+        _ => Rect::new(0, 0, size.width, size.height),
+    }
+}
+
+/// Ask for the cursor, then feed lines so the inline area fits below it.
+fn reserve(sink: Sink, size: Size, height: Height) -> io::Result<inline::Placement> {
+    let cursor = cursor_query::position(sink, CURSOR_REPLY_WAIT)?;
+    let (placement, feeds) = inline::place(cursor, size, height);
+    feed(sink, feeds)?;
+    Ok(placement)
+}
+
+/// Write `count` line feeds at the cursor. At the bottom row each one
+/// scrolls the screen up a row.
+fn feed(sink: Sink, count: u16) -> io::Result<()> {
     let mut writer = sink.writer();
-    execute!(writer, DisableMouseCapture, LeaveAlternateScreen)?;
-    drain_pending_input();
-    disable_raw_mode()?;
-    Ok(())
+    writer.write_all(&b"\n".repeat(usize::from(count)))?;
+    writer.flush()
 }
 
 /// How long one drain poll waits for a report still in transit. Long
@@ -157,7 +346,7 @@ const DRAIN_POLL: Duration = Duration::from_millis(25);
 const DRAIN_BUDGET: Duration = Duration::from_millis(250);
 
 /// Read and discard input until a poll comes back empty or the budget runs
-/// out. See [`restore`] for why the wait exists.
+/// out. See [`Screen::close`] for why the wait exists.
 fn drain_pending_input() {
     let started = Instant::now();
     while let Some(timeout) = drain_poll_timeout(started.elapsed()) {
@@ -188,7 +377,7 @@ mod tests {
 
     /// The drain's bound, which is the half no terminal test can check:
     /// every poll is short, and the sum of them cannot exceed the budget,
-    /// so `restore` returns even against a terminal that never goes quiet.
+    /// so `Screen::close` returns even against a terminal that never goes quiet.
     #[test]
     fn the_drain_is_bounded_by_its_budget() {
         assert_eq!(drain_poll_timeout(Duration::ZERO), Some(DRAIN_POLL));

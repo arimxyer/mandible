@@ -208,6 +208,13 @@ fn main() -> anyhow::Result<()> {
     let stub = mandible_core::CommandNode::new(tool.clone(), mandible_core::Provenance::default());
     let mut app = app_runner::new_app(tool, stub, sink);
     app.print_selection = cli.print_selection;
+    // The flags beat `[ui] start` and `[ui] height`, which `new_app` applied.
+    if let Some(mode) = cli.screen_mode() {
+        app.start_screen = mode;
+    }
+    if let Some(height) = cli.height {
+        app.inline_height = height;
+    }
     // Held as an intent rather than acted on: the tree is a bare stub until
     // the background root fill lands, so there is nothing to select yet
     // (spec §5.2 step 1, §5.4).

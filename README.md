@@ -184,6 +184,8 @@ raw_view = false             # start in the tool's own --help view
 horizontal_scroll = false    # scroll long lines sideways instead of wrapping them
 description_preview = true   # false shows long descriptions in full, in place
 ascii = false                # ASCII glyphs instead of Unicode
+start = "inline"             # "inline" below the prompt, or "fullscreen"; `f` switches
+height = "50%"               # inline rows: a count like 20, or a percentage
 
 [sort]                       # where `s` starts
 flags = "tool"               # "tool", "az-sections" or "az"

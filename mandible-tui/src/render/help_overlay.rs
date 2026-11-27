@@ -35,6 +35,7 @@ const BINDINGS: &[(Option<&str>, &str)] = &[
         "Verbatim: the tool\u{2019}s own --help, unparsed",
     ),
     (Some("w"), "Wrap text, or scroll it sideways, in this view"),
+    (Some("f"), "Full-screen, or back to inline below the prompt"),
     (
         Some("s"),
         "Sort the focused pane A–Z; the detail pane sorts within each section first",

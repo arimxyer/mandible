@@ -139,7 +139,7 @@ the TUI and lands on the user's shell prompt.
 $ mandible git
 ```
 
-opens a full-screen TUI:
+opens the TUI inline, below the prompt:
 
 ```
 ╭─ search ─────────────────────────────────────────────────────────────────────╮
@@ -171,6 +171,22 @@ Body horizontal: tree pane / detail pane. The tree pane is
 percentage split. How the layout gives way as the terminal shrinks
 (stacked panes, hidden summaries, man-layout rows, the too-small screen) is
 decided in one place, §9.4.
+
+**Screen modes.** The TUI opens inline, below the prompt, in `--height`
+rows (`[ui] height`, §9.5). The default is half the terminal, never below
+the 10-row minimum of §9.4. A cursor partway along a line starts the area on
+the next row, so a shell binding's prompt stays visible. When too few rows
+are left below the cursor, line feeds scroll the screen up first. `f`
+switches to the alternate screen and back, and the area returns to its
+rows. `--fullscreen` or `[ui] start = "fullscreen"` opens on the alternate
+screen, and `--inline` overrides that key. Quitting clears the area and puts
+the cursor back where it was. `--review` always opens full-screen.
+
+mandible writes the cursor-position query to the stream it draws on and
+reads the reply from `/dev/tty`. When no reply arrives in 2 seconds, it
+opens full-screen and the footer says why. After each inline frame the
+hidden cursor rests on the area's top row. After a resize, mandible asks for
+it again, clears from that row down and places the area there.
 
 **Design principles.**
 
@@ -205,6 +221,7 @@ structure, search is for flags.
 | `Esc` | In layers: close the `?` popup; else, if the detail pane is scrolled sideways, return to column 0; else clear the search keyword and filter, the cursor staying on its row. In the search box, `Esc` cancels the search and the cursor returns to the row it was on before `/` |
 | `Tab` | Move focus between tree and detail pane (detail pane scrolls with `↑↓`). In the search box, take the dim suggestion (§10). In the `?` pop-up, switch between its keys and settings tabs (§9.5) |
 | `t` | Verbatim view: show the tool's own `--help` output, the bytes this node was parsed from, instead of the parse |
+| `f` | Switch between the inline area and the full screen. The inline area returns to the same rows |
 | `w` | Wrap or scroll sideways in the view on screen (§9.4). Each view keeps its own state |
 | `s` | Sort the focused pane A to Z (§9.3 rule 20). The detail pane cycles the tool's order, A to Z within each section, A to Z over each section; the commands pane switches between the tool's order and A to Z |
 | `h`/`l`/`←`/`→` (detail pane focused) | Scroll sideways, 8 columns a press, while the view is not wrapping |
@@ -303,10 +320,16 @@ name plus a summary after borders and depth indentation [M-7].
 The line is handed over to be edited, and a literal `FILE` in it is worse
 than a flag left unfinished.
 
+Inline keeps the command and its output above the area on screen while
+the help is read. A long page is one key from the full screen. crossterm
+writes its own cursor query to stdout. Under `--print-selection` that query
+never reaches the terminal and lands in the captured line, so mandible
+sends its own through the sink.
+
 **Implemented in.** `mandible-tui/src/event.rs`,
 `mandible-tui/src/layout.rs`, `mandible-tui/src/clipboard.rs`,
-`mandible-tui/src/terminal.rs`, `mandible/src/app_runner.rs`,
-`mandible/src/shell_init.rs`.
+`mandible-tui/src/terminal.rs`, `mandible-tui/src/terminal/`,
+`mandible/src/app_runner.rs`, `mandible/src/shell_init.rs`.
 
 ---
 ---
@@ -2511,6 +2534,8 @@ wins, what a bad file costs, and how the `?` pop-up changes them.
 | `[ui] horizontal_scroll` | `true`, `false` | `false` | `false` folds lines to the pane. `true` keeps each line on one row and scrolls sideways. One key for the parsed view and the raw view (§9 rule 9) |
 | `[ui] description_preview` | `true`, `false` | `true` | `false` draws a long DESCRIPTION in full, in place, with no preview (§9.3) |
 | `[ui] ascii` | `true`, `false` | `false` | Force the ASCII glyph set |
+| `[ui] start` | `"inline"`, `"fullscreen"` | `"inline"` | Where the TUI opens (§2). `--inline` and `--fullscreen` beat it |
+| `[ui] height` | A row count such as `20`, or a string such as `"20"` or `"40%"` | `"50%"` | The inline area's rows (§2), never below 10. `--height` beats it |
 | `[sort] flags` | `"tool"`, `"az-sections"`, `"az"` | `"tool"` | The detail pane's starting state for `s` |
 | `[sort] commands` | `"tool"`, `"az"` | `"tool"` | The commands pane's starting state for `s` |
 | `[colors] theme` | `"default"`, `"light"`, `"high-contrast"`, `"gruvbox-style"`, `"nord-style"`, `"dracula-style"`, `"catppuccin-style"`, `"custom"`, `"none"` | `"default"` | The colors (§9.2). `none` draws no colour, exactly what `NO_COLOR` gives |
@@ -2518,6 +2543,8 @@ wins, what a bad file costs, and how the `?` pop-up changes them.
 
    A theme is a value that yields the palette, so a new theme is a new
    value. There is no search-mode setting and no key-binding setting.
+   `[ui] start` and `[ui] height` act only when mandible opens, so the
+   settings tab has no row for them.
 3. Precedence is environment variable, then file, then default. `NO_COLOR`
    and `TERM=dumb`, like output that is not a terminal, act as
    `theme = "none"`. `MANDIBLE_ASCII` beats `ascii`.

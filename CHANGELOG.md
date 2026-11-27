@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- mandible opens inline, below the prompt, in half the terminal by default; `f` switches to the full screen and back, `--fullscreen` or `[ui] start = "fullscreen"` opens full-screen, and `--height` or `[ui] height` sets the inline rows as a count or a percentage.
+
 ## [0.9.1] - 2026-11-14
 
 ### Added

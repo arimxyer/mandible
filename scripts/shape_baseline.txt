@@ -44,7 +44,7 @@ block	1	mandible-tui/src/lib.rs
 block	1	mandible-tui/src/render/status_bar.rs
 block	1	mandible-tui/src/render/tree_pane.rs
 block	3	mandible-tui/src/style.rs
-block	2	mandible-tui/src/terminal.rs
+block	1	mandible-tui/src/terminal.rs
 block	2	mandible-tui/tests/border_integrity.rs
 block	1	mandible-tui/tests/confidence_footer.rs
 block	1	mandible-tui/tests/detail_scroll_memory.rs
@@ -158,7 +158,6 @@ ratio	1	mandible-tui/src/lib.rs
 ratio	1	mandible-tui/src/render/detail_pane/layout.rs
 ratio	1	mandible-tui/src/sanitize.rs
 ratio	1	mandible-tui/src/style.rs
-ratio	1	mandible-tui/src/terminal.rs
 ratio	1	mandible-tui/tests/confidence_footer.rs
 ratio	1	mandible/src/app_runner.rs
 ratio	1	mandible/src/background.rs

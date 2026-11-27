@@ -7,6 +7,9 @@
 mandible \- a universal, interactive TUI reference for CLI tools
 .SH SYNOPSIS
 .B mandible
+.RB [ \-\-inline | \-\-fullscreen ]
+.RB [ \-\-height
+.IR ROWS | N% ]
 .I TOOL
 .br
 .B mandible
@@ -30,7 +33,7 @@ mandible \- a universal, interactive TUI reference for CLI tools
 .RB [ \-V | \-\-version ]
 .SH DESCRIPTION
 .B mandible
-opens a full-screen, explorable tree of every command, subcommand, and
+opens an explorable tree, below your prompt, of every command, subcommand, and
 flag that
 .I TOOL
 has, with descriptions rather than just names, plus a fuzzy search bar
@@ -172,6 +175,24 @@ the refusal.
 never asks for or gains privileges itself; this only lifts the refusal on
 privilege you already brought.
 .TP
+.B \-\-inline
+Open below the prompt. This is the default unless
+.I config.toml
+sets
+.BR "[ui] start = \(dqfullscreen\(dq" .
+.TP
+.B \-\-fullscreen
+Open on the whole screen instead of below the prompt.
+.TP
+.B \-\-height \fIROWS\fR|\fIN%\fR
+The rows the inline area takes: a count such as
+.B 20
+or a share of the terminal such as
+.BR 40% .
+The default is
+.BR 50% ,
+and the area never has fewer than 10 rows.
+.TP
 .B \-h\fR,\fB \-\-help
 Print help and exit.
 .TP
@@ -204,6 +225,9 @@ Leave the search bar, keeping the filter pinned; press again to clear it.
 .TP
 .B Tab
 Switch focus between the tree and detail panes.
+.TP
+.B f
+Switch between the inline area and the whole screen.
 .TP
 .B y
 Copy the selected flag's exact spelling, or the selected node's full

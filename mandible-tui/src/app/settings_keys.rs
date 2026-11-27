@@ -29,6 +29,8 @@ impl App {
         self.set_theme(cfg.colors.theme);
         self.set_detail_sort(settings::detail_sort(cfg.sort.flags));
         self.set_tree_sort(cfg.sort.commands == CommandSort::Az);
+        self.start_screen = cfg.ui.start;
+        self.inline_height = cfg.ui.height;
         if cfg.ui.raw_view && !self.raw_mode {
             self.toggle_raw_mode();
         }
