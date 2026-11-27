@@ -127,6 +127,7 @@ fn handle_search_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
 }
 
 fn handle_tree_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
+    app.end_wheel_scroll();
     match key.code {
         KeyCode::Down | KeyCode::Char('j') => app.move_down(),
         KeyCode::Up | KeyCode::Char('k') => app.move_up(),

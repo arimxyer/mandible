@@ -926,6 +926,13 @@ impl App {
         self.detail_scroll_by(delta);
     }
 
+    /// A key in the commands pane: the view follows the selection again,
+    /// even when the key leaves the selection where it was (`Home` on the
+    /// first row).
+    pub fn end_wheel_scroll(&mut self) {
+        self.tree_wheel_anchor = None;
+    }
+
     /// `→`/`Enter`/`l`: expand the selected row if it has children and
     /// isn't already expanded. (Lazy-extraction trigger is a later-batch
     /// concern; Tier A trees are always fully filled.)
@@ -2029,6 +2036,24 @@ mod tests {
             26 - 8,
             "a moved selection is followed again"
         );
+    }
+
+    #[test]
+    fn home_and_end_bring_the_view_back_when_the_selection_is_already_there() {
+        let mut app = App::new("tool".to_string(), wide_tree(&numbered("c", 25)));
+        app.ensure_rows_fresh();
+        app.tree_viewport = 8;
+        app.wheel_tree(9);
+        let key = |code| crossterm::event::KeyEvent::from(code);
+        crate::event::handle_key(&mut app, key(crossterm::event::KeyCode::Home));
+        app.follow_selection();
+        assert_eq!(app.tree_scroll, 0, "Home on row 0 shows row 0");
+        app.tree_end();
+        app.follow_selection();
+        app.wheel_tree(-12);
+        crate::event::handle_key(&mut app, key(crossterm::event::KeyCode::End));
+        app.follow_selection();
+        assert_eq!(app.tree_scroll, 26 - 8, "End on the last row shows it");
     }
 
     #[test]
