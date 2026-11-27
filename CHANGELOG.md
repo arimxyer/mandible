@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Search jumps to a flag whose name matches before one that matches only in its description, in both modes: `context` in grep lands on `--context`, not `--before-context`, and a word typed without dashes counts as an exact name (`squash` for `--squash`).
 
+### Fixed
+
+- The mouse wheel scrolls the commands pane all the way down instead of stopping where the selection would leave the screen, and each wheel step moves 3 rows or lines in either pane.
+
 ## [0.9.1] - 2026-11-14
 
 ### Added

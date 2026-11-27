@@ -1908,7 +1908,11 @@ pane.
    with its reason (§9.2). There is no hidden-flag concept: nothing but a
    removed user-override field ever set one, so the toggle that showed it
    was removed with it.
-7. Scroll state is per-pane; the wheel scrolls the pane under the cursor.
+7. Scroll state is per-pane; the wheel scrolls the pane under the cursor,
+   3 rows or lines a step. Wheeling the commands pane moves the view, not
+   the selection, down to the last row. The view stays where the wheel
+   left it until the selection moves; then the selection is kept on screen
+   again.
 8. The parsed view and the raw view each keep their own scroll position,
    vertical and horizontal. `t` restores the exact position the view being
    entered was last left at. Movement in one never moves the other, and

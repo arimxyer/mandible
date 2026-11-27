@@ -242,24 +242,24 @@ fn handle_click(app: &mut App, col: u16, row: u16, regions: &Regions) -> Option<
     None
 }
 
+/// Rows or lines one wheel step scrolls (docs/design.md §9 rule 7).
+const WHEEL_STEP: isize = 3;
+
 fn handle_scroll(app: &mut App, col: u16, row: u16, regions: &Regions, direction: i32) {
+    let delta = if direction > 0 {
+        WHEEL_STEP
+    } else {
+        -WHEEL_STEP
+    };
     if let Some(tree_rect) = regions.tree {
         if rect_contains(tree_rect, col, row) {
-            if direction > 0 {
-                app.tree_scroll = app.tree_scroll.saturating_add(1);
-            } else {
-                app.tree_scroll = app.tree_scroll.saturating_sub(1);
-            }
+            app.wheel_tree(delta);
             return;
         }
     }
     if let Some(detail_rect) = regions.detail {
         if rect_contains(detail_rect, col, row) {
-            if direction > 0 {
-                app.detail_scroll_down();
-            } else {
-                app.detail_scroll_up();
-            }
+            app.wheel_detail(delta);
         }
     }
 }

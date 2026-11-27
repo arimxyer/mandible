@@ -174,6 +174,9 @@ pub struct App {
     pub search_mode: SearchMode,
     /// Tree pane vertical scroll offset, in rows.
     pub tree_scroll: usize,
+    /// The selection when the wheel last scrolled the tree. While the
+    /// selection is still that row, the view stays where the wheel left it.
+    tree_wheel_anchor: Option<usize>,
     /// How many tree rows the last rendered frame could show at once.
     /// Written by the renderer each frame and read by
     /// [`Self::follow_selection`] so keyboard navigation can scroll the
@@ -456,6 +459,7 @@ impl App {
             raw_help: HashMap::new(),
             search_mode: SearchMode::Name,
             tree_scroll: 0,
+            tree_wheel_anchor: None,
             tree_viewport: 0,
             detail_scroll: 0,
             detail_max_scroll: std::cell::Cell::new(0),
@@ -891,15 +895,35 @@ impl App {
     ///
     /// A zero [`Self::tree_viewport`] means no frame has been drawn yet,
     /// so there is no viewport to scroll and the offset is left alone.
+    /// After the wheel scrolled the tree, the view stays put until the
+    /// selection moves (docs/design.md §9 rule 7).
     pub fn follow_selection(&mut self) {
         if self.tree_viewport == 0 {
             return;
         }
+        if self.tree_wheel_anchor == Some(self.selected) {
+            return;
+        }
+        self.tree_wheel_anchor = None;
         if self.selected < self.tree_scroll {
             self.tree_scroll = self.selected;
         } else if self.selected >= self.tree_scroll + self.tree_viewport {
             self.tree_scroll = self.selected + 1 - self.tree_viewport;
         }
+    }
+
+    /// The wheel over the tree: scroll `delta` rows, up to the last row,
+    /// without moving the selection.
+    pub fn wheel_tree(&mut self, delta: isize) {
+        self.ensure_rows_fresh();
+        let max = self.rows.len().saturating_sub(self.tree_viewport.max(1));
+        self.tree_scroll = self.tree_scroll.saturating_add_signed(delta).min(max);
+        self.tree_wheel_anchor = Some(self.selected);
+    }
+
+    /// The wheel over the detail pane: scroll `delta` lines.
+    pub fn wheel_detail(&mut self, delta: isize) {
+        self.detail_scroll_by(delta);
     }
 
     /// `→`/`Enter`/`l`: expand the selected row if it has children and
@@ -1978,6 +2002,33 @@ mod tests {
         assert_eq!(app.selected, 0, "clamped at the top");
         app.tree_end();
         assert_eq!(app.selected, 25);
+    }
+
+    #[test]
+    fn the_wheel_scrolls_the_tree_past_the_selection_until_it_moves() {
+        let mut app = App::new("tool".to_string(), wide_tree(&numbered("c", 25)));
+        app.ensure_rows_fresh();
+        app.tree_viewport = 8;
+        for _ in 0..10 {
+            app.wheel_tree(3);
+            app.follow_selection();
+        }
+        assert_eq!(
+            app.tree_scroll,
+            26 - 8,
+            "stops at the last row, not at the selection"
+        );
+        assert_eq!(app.selected, 0);
+        app.wheel_tree(-3);
+        app.follow_selection();
+        assert_eq!(app.tree_scroll, 15);
+        app.tree_end();
+        app.follow_selection();
+        assert_eq!(
+            app.tree_scroll,
+            26 - 8,
+            "a moved selection is followed again"
+        );
     }
 
     #[test]
