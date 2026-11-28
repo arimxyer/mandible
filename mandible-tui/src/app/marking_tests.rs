@@ -435,13 +435,16 @@ fn n_does_nothing_without_a_search() {
 }
 
 #[test]
-fn the_footer_names_n_only_while_searching() {
+fn the_footer_names_n_only_for_command_pages_with_search_marks() {
     let mut app = App::new("tool".to_string(), tool());
     let buf = draw(&app, 140, 30);
     assert!(find(&buf, "n/p match").is_none());
     app.focus_search();
     type_query(&mut app, "re");
     app.accept_search();
+    let buf = draw(&app, 140, 30);
+    assert!(find(&buf, "n/p match").is_some());
+    let app = searched("re", "commit");
     let buf = draw(&app, 140, 30);
     assert!(find(&buf, "n/p match").is_some());
 }

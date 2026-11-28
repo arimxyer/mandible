@@ -151,8 +151,8 @@ in 10 every flag and subcommand comes out right. [How the numbers are made](docs
 | Key | Does |
 |---|---|
 | `↑` `↓` or `k` `j` | Move |
-| `→` `Enter` or `l` | Expand |
-| `←` or `h` | Collapse, or go to the parent |
+| `→` `Enter` or `l` | Expand a command or heading; Enter on a search result reveals its tree row |
+| `←` or `h` | Collapse, or go to the parent heading or command |
 | `Tab` | Switch between the list and the page |
 | `/` | Search names; press again to search descriptions too |
 | `n` `p` | Next or previous match on the page |
@@ -165,6 +165,15 @@ in 10 every flag and subcommand comes out right. [How the numbers are made](docs
 
 A search matches rows that contain every word you type, in any order: `no verify`
 finds `--no-verify`. `Tab` in the search box takes the dim suggestion.
+
+Search shows a flat list with command paths, names, and summaries, best match first.
+`s` switches results to tree order.
+Enter in the search box focuses that list.
+Enter on a result reveals its row in the tree.
+Esc cancels search and restores the cursor from before `/`.
+Commands expose their documented items under collapsible headings.
+Headings open by default when the command has no subcommands.
+Selecting an item shows its description, forms, values, and other recorded metadata.
 
 </details>
 

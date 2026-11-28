@@ -618,7 +618,7 @@ fn the_help_overlay_and_a_wide_footer_name_the_key() {
     let buf = draw(&app, 140, 50);
     let key_of_the_row = (0..50).find_map(|y| {
         let row = text(&buf, y, 0);
-        let at = row.find("Sort the focused pane")?;
+        let at = row.find("Sort A–Z")?;
         let before: Vec<char> = row[..at].chars().collect();
         Some(before[before.len() - 15..].iter().collect::<String>())
     });

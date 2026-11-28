@@ -49,6 +49,7 @@ fn build_lines(entity: &Entity, width: usize, app: &App) -> Vec<Line<'static>> {
     let forms = entity
         .spellings
         .iter()
+        .chain(entity.range().map(|range| &range.end))
         .flat_map(mandible_search::spelling_forms)
         .collect::<Vec<_>>()
         .join(", ");
@@ -158,5 +159,26 @@ mod tests {
         ] {
             assert!(text.contains(expected), "missing {expected}");
         }
+    }
+
+    #[test]
+    fn forms_include_the_documented_far_end_of_a_range() {
+        let app = App::new(
+            "tool".into(),
+            CommandNode::new("tool", Provenance::default()),
+        );
+        let mut item = Entity::flag_short('0', Provenance::default());
+        item.set_range(mandible_core::SpellingRange {
+            start: Spelling::short('0'),
+            end: Spelling::short('9'),
+        })
+        .unwrap();
+        let lines = build_lines(&item, 60, &app);
+        assert!(lines.iter().any(|line| line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect::<String>()
+            == "-0, -9"));
     }
 }

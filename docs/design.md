@@ -191,9 +191,8 @@ again before it places the area or clears it on quit.
 
 **Design principles.**
 
-- **One accent color, used sparingly**: the selected row, and flag names in
-  the detail pane. Everything else neutral — dim gray for hints and
-  summaries, default foreground for names. No color as decoration.
+- **One accent color, used sparingly**: selected rows and documented item names.
+  Other text uses neutral colors: muted summaries and hints, default command names.
 - **Consistent indentation.** Each tree depth is exactly 2 cells; expanding
   changes only the chevron glyph (`▸`/`▾`), never the row's horizontal
   layout.
@@ -205,29 +204,32 @@ again before it places the area or clears it on quit.
 - **Rounded borders** (`BorderType::Rounded`), consistent 1-cell padding, no
   nested boxes.
 
-**Flags are not tree rows.** Flags live in the detail pane and stay
-independently searchable and addressable (§4.3, §10): the tree is for
-structure, search is for flags.
+Documented items are tree rows under collapsible section headings.
+Headings precede subcommands and follow the detail page's section and item order.
+A command without subcommands opens its headings by default.
+A command with subcommands keeps its headings collapsed.
+Selecting an item shows its spelling, description, and recorded metadata.
+Selecting a command or heading shows the complete command page.
 
 **Interaction model.**
 
 | Key | Action |
 |---|---|
-| `↑`/`↓`, `k`/`j` | Move tree selection |
-| `PgUp`/`PgDn` | Move tree selection 10 rows; scroll the focused detail pane one screenful |
-| `Home`/`End` | First or last visible tree row; top or bottom of the focused detail pane |
-| `→`/`Enter`/`l` | Expand (triggers lazy extraction if the subtree is unfilled). `Enter` accepts instead under `--print-selection`, below |
-| `←`/`h` | Collapse, or jump to parent if already collapsed |
-| `/` | Open the search box, with the keyword already in effect if there is one. `Enter` in the box jumps to the first match and focuses the commands list, keeping the keyword and filter |
-| `Esc` | In layers: close the `?` popup; else, if the detail pane is scrolled sideways, return to column 0; else clear the search keyword and filter, the cursor staying on its row. In the search box, `Esc` cancels the search and the cursor returns to the row it was on before `/` |
+| `↑`/`↓`, `k`/`j` | Move through the visible tree or result list |
+| `PgUp`/`PgDn` | Move selection 10 rows; scroll the focused detail pane one screenful |
+| `Home`/`End` | First or last visible row; top or bottom of the focused detail pane |
+| `→`/`Enter`/`l` | Expand a command or heading. Items never expand or request extraction. In results, Enter reveals the selected tree row |
+| `←`/`h` | Collapse, or jump to the parent. An item's parent is its heading. These keys do nothing in results |
+| `/` | Open the search box with the retained keyword. Enter in the box focuses the result list |
+| `Esc` | Close help, return sideways scroll to column zero, or cancel search. Cancellation restores the tree cursor from before `/` |
 | `Tab` | Move focus between tree and detail pane (detail pane scrolls with `↑↓`). In the search box, take the dim suggestion (§10). In the `?` pop-up, switch between its keys and settings tabs (§9.5) |
 | `t` | Verbatim view: show the tool's own `--help` output, the bytes this node was parsed from, instead of the parse |
 | `f` | Switch between the inline area and the full screen. The inline area returns to the same rows |
 | `w` | Wrap or scroll sideways in the view on screen (§9.4). Each view keeps its own state |
-| `s` | Sort the focused pane A to Z (§9.3 rule 20). The detail pane cycles the tool's order, A to Z within each section, A to Z over each section; the commands pane switches between the tool's order and A to Z |
+| `s` | Sort the focused pane. In results, switch between best-match and tree display order |
 | `h`/`l`/`←`/`→` (detail pane focused) | Scroll sideways, 8 columns a press, while the view is not wrapping |
-| `n`/`p` | While a search is active: select the next or previous matching entity on the selected command's page and scroll it into view, wrapping at the ends |
-| `y` | Copy: the selected flag's spelling, or the node's full command path |
+| `n`/`p` | Select the next or previous matching entity on a command page, in page order, with wrapping at the ends |
+| `y` | Copy the selected item's typed spelling, or the command's full path |
 | `?` | Open the pop-up on its keys tab; `?` or `Esc` closes it. Its settings tab changes the settings of §9.5, with `↑`/`↓` to choose a row and `←`/`→` to change it |
 | `r` | Reload what you are looking at, in the background. On a command's page that command is read again at user urgency and then its subcommands at walk urgency; on the tool's root page the whole tool is extracted again, preserving expansion, selection, filter and view mode, abandoning the in-flight warming cascade and restarting it. A command whose last read timed out gets a 2-minute limit. A second `r` while it runs does nothing, and the page stays usable until the new result replaces it |
 | `q`, `Ctrl-C` | Quit |
@@ -252,17 +254,14 @@ No tool process runs on the UI thread. Fills, the verbatim view's fetch and
 `r` all run on background threads and reach the screen through channels the
 event loop polls.
 
-**Handing the command over: `--print-selection`.** `mandible
---print-selection <tool>` browses identically, except that `Enter`
-accepts: it prints the selected node's full command path, plus the
-selected flag's spelling when search landed on one, to stdout and exits.
-`→`/`l` still expand. `q`/`Ctrl-C` still quit, printing nothing. Without
-the flag, `Enter` is one of the three expand keys, unchanged.
-
-**Accepting is bound to the focus, not to the key.** `Enter` accepts only
-from browse focus, the tree or the detail pane. While the search box has
-focus, `Enter` jumps to the first match, moves focus to the tree, and keeps
-the keyword and the filter.
+**Handing the command over: `--print-selection`.** Enter on a tree row
+prints the command path and selected flag's typed spelling to stdout, then exits.
+No value placeholder is appended.
+The search box's Enter focuses the result list without printing.
+Enter on a result reveals its tree row without printing.
+A second Enter from that list selection prints the command.
+`→` and `l` still expand commands and headings.
+`q` and `Ctrl-C` quit without printing.
 
 Stdout carries the composed line and nothing else. The UI draws on stderr
 in this mode, and the OSC-52 clipboard fallback and the color-support
@@ -299,10 +298,9 @@ sessions, so the on-disk cache's staleness argument (§11) does not apply.
 The journey `y` serves ends at the prompt, and the clipboard is one paste
 short of it. `--print-selection` closes that gap.
 
-A key that is a search box's only commit key cannot be reassigned, since
-that would leave `Esc` as the sole way out of the box. The flag journey
-therefore ends one `Enter` later than the tree selection it made: the
-first closes the search, the second accepts what search landed on.
+Search acceptance and shell acceptance are separate actions.
+The first Enter on a result reveals the tree context.
+The next Enter hands that selection to the shell.
 
 A TUI cannot type into the shell that launched it, so the shell reads the
 line back through a command substitution and puts it on its own prompt.
@@ -311,8 +309,8 @@ property of the whole program rather than the renderer. A stray escape
 sequence on stdout here is not cosmetic; it is a corrupted command on
 someone's prompt.
 
-`git` alone carries 2,999 flags [M-1]; putting them in the tree makes the
-tree useless.
+`git` carries 2,999 flags [M-1].
+Collapsed headings keep these items out of the command list until the reader opens them.
 
 The tree pane holds `Constraint::Min(24)` rather than a percentage split
 because at 80 columns a 35% tree pane leaves too few usable cells for a
@@ -1974,14 +1972,13 @@ want opposite things from the same page.
 **Implemented in.** `mandible-tui/src/render/mod.rs`,
 `mandible-tui/src/sanitize.rs`, `mandible-tui/src/tree.rs`.
 
-### 9.1 Tree rows: one node, one row
+### 9.1 Tree rows: one target, one row
 
 **Decides.** How one tree row is laid out and truncated.
 
 **Rules.**
 
-1. No wrapping in the tree pane, ever. Row index and node stay a
-   bijection.
+1. Tree rows never wrap. Each visible index identifies one command, section heading, or documented item.
 2. Summaries align to a computed column, `min(longest indent+name over the
    whole flattened row set, 40% of pane width)`, computed over all rows
    rather than the viewport. Stable until expand or collapse.
@@ -1999,6 +1996,26 @@ want opposite things from the same page.
    glyph, so it survives a terminal with no color and no Unicode (§9.2).
 7. `s` with this pane focused lists the siblings under each parent A to Z
    (§9.3 rule 20).
+8. Expanded commands list nonempty item headings before subcommands.
+   Headings use the page's section order and show a chevron and item count in muted bold.
+   Item rows use the page's spelling in accent and a one-line description in muted text.
+   Item order follows `sorts.detail`, including the page's source groups and inherited-last order.
+9. A command with documented items has a chevron even without subcommands.
+   Its headings open by default only when it has no subcommands.
+   Explicit heading expansion persists independently of command expansion.
+10. Item rows are leaves one depth below their heading.
+    Left selects the heading; right does nothing and never requests a fill.
+    A heading collapses on left, then selects its owning command on the next left.
+11. An item selection shows a breadcrumb ending in its spelling and a single-item document.
+    Spelling is accent bold, followed by its description.
+    Present fields appear under FORMS, VALUE, VALUES, DEFAULT, ENV, REQUIRED, REPEATABLE, DEPRECATED, GROUP, and SOURCE.
+    FORMS includes all spelling forms, including a documented `--no-` form.
+    VALUE says `none (a switch)` for a flag without a value.
+    `t` still shows the owning command's raw help.
+12. Result rows have no indentation or chevrons.
+    Their columns are command path, name, and summary.
+    Names take priority; summaries disappear first, then command paths truncate from the left.
+    Column widths are computed when results rebuild, independent of the viewport.
 
 ```
 ╭ git ───────────────────────────────────────────╮
@@ -2010,18 +2027,13 @@ want opposite things from the same page.
 ╰────────────────────────────────────────────────╯
 ```
 
-**Why.** A row index that stays a bijection with its node keeps selection,
-scrolling, mouse hit-testing, and filtering arithmetic rather than
-bookkeeping. Truncation costs nothing in the tree pane, since the detail
-pane shows the full text on selection and a tree summary only has to
-disambiguate `push` from `http-push`. A viewport-derived summary column
-jumps as you scroll, which is why the column is computed over the whole
-flattened row set instead. A mid-word cut looks broken, so truncation
-lands on a word boundary. Navigation without a summary is possible;
-without a name it is not, which is why the name column never yields. An
-`unverified` marker is the row's claim about whether the command exists at
-all, not a convenience like the summary, so the width ladder never drops
-it.
+**Why.** One target per row keeps selection, scrolling, and mouse hit-testing aligned.
+Commands, headings, and items sharing a command path still have distinct identities.
+Collapsed headings keep command navigation short without hiding the documented items.
+Leaf commands open their headings because they have no subcommand list to preserve.
+The complete item document preserves metadata that cannot fit a tree summary.
+Names identify results; command paths supply context and summaries supply optional detail.
+A stable column does not jump when the reader scrolls.
 
 **Implemented in.** `mandible-tui/src/render/tree_pane.rs`,
 `mandible-tui/src/tree.rs`.
@@ -2112,10 +2124,9 @@ drawn given a terminal that cannot be trusted to support any of it.
 | Flag description | Default foreground |
 | Inherited flag group | Entire group muted |
 | Deprecated | Muted + a `(deprecated)` tag |
-| Search match characters | Underline, within the name only: the list's own name, and the spellings of a matching detail-pane row |
-| Row that matches the search | List: bold. Detail pane: accent `▌` in its left margin (`\|` in ASCII); the row itself is not bold |
+| Search match characters | Underline in result names and command paths, and in matching command-page item spellings |
+| Matching item (command page) | Accent `▌` in its left margin (`\|` in ASCII); the row itself is not bold |
 | Current match (detail pane) | The row the last jump or `n`/`p` landed on, the only one: its whole width inside the padding on the same bar as the selected list row, the spelling staying accent and underlined, the description in the selection text color; reversed where the bar is |
-| Match count (list) | Muted, `  1 found`, right-aligned in a fixed 9-column slot with a 1-column margin before the border |
 | Provenance footer | Muted |
 | Low confidence, and an `unverified` node (§5.4) | Warning color, the one sanctioned exception to single-accent |
 
@@ -2425,10 +2436,7 @@ shrinks, and the only three questions allowed to decide it.
      of every head in that section, outliers included (not the capped
      figure §9.1a fits its column to), minus one. Decided per section. Room of 20 or more
      is the table layout of §9.1a, stacking included. Less is the man
-     layout (rule 3). The tree's match-count column (§10 rule 14) is
-     shown only while a summary would still get this room beside the
-     column, its gap and its margin, 12 columns together. A
-     tree summary column is shown while it leaves a
+     layout (rule 3). A tree or result summary column is shown while it leaves a
      summary 20 columns, else hidden; per row, a long name that leaves its
      own summary under 20 hides that row's summary only.
    - **USER CHOICE.** Wrapping, toggled with `w` in whichever view is
@@ -2685,10 +2693,10 @@ findable, and how a match is shown in context.
    (`FILE...`). A range is indexed at the two ends the page draws and
    nowhere between: `-0 ... -9` is found by `-0` and `-9`, never by `-5`.
    A command is indexed by its name and its aliases.
-3. Selecting a result selects the parent command and scrolls the detail
-   pane to that entity's own row, in whichever of
-   FLAGS/POSITIONALS/MODIFIERS/ENVIRONMENT section documents it (§9.3),
-   exactly as a flag result always has.
+3. Selecting a command result shows its complete page.
+   Selecting an entity result shows that exact item's single-item document.
+   Accepting the result expands its ancestors and heading, then selects the corresponding tree row.
+   Rows sharing a spelling retain their own source-order identities.
 4. Two match modes, name-only by default. `/` opens the box in name mode;
    pressing `/` again toggles wide mode, the combined haystack (name +
    summary + description + entity value), shown in the search bar's
@@ -2709,14 +2717,14 @@ findable, and how a match is shown in context.
    the jump lands on the topmost. In grep, `context` lands on `--context`,
    not on `--before-context`, whose description says "context" higher on
    the page.
-7. Filtering preserves hierarchy: matching a node force-expands its
-   ancestor chain and the tree renders normally with non-matching siblings
-   hidden.
+7. An active query replaces the tree with a flat result list in both modes.
+   Each hit occupies one row without ancestor context rows.
+   Expansion keys do nothing in results.
 8. Matching finishes inside the keystroke that changed the query, so a
    result is final when it is read. The index is rebuilt at most once per
    event-loop iteration after the tree changes.
-9. Ranking only chooses the first jump target. It never hides a row and
-   never reorders the tree. Name mode ranks its matches in tiers: an exact
+9. Ranking puts the best match first in the result list.
+   It never hides a matching row. Name mode ranks its matches in tiers: an exact
    name (letter for letter before apart from case: `-s` before `-S`), then
    a name that starts with the query, then a name where a word starts with
    it (the start of the name, or right after a `-` or `_`), then a name
@@ -2731,59 +2739,41 @@ findable, and how a match is shown in context.
    order and an entity's place on its page are the order the panes draw
    them in, so they follow `s` (§9.3 rule 20). `n` and `p` keep walking
    the page top to bottom.
-10. The result list is one list. The tree rows, the title count and the
-    jump all come from it, so the jump never lands on an item the tree
-    does not show. The cursor goes to the row of the first-ranked match: a
-    command's own row, or an entity's parent command with the detail pane
-    scrolled to the entity. Rows keep the tree's display order (rule 7),
-    so the first-ranked match may sit below other matching rows, and
-    `↑`/`↓` walk the rows in the order shown.
+10. Rows, the title `results (N)`, and the initial selection come from one ranked list.
+    The initial cursor selects its first hit.
+    Up and down walk displayed results, including while the search box has focus.
+    `s` in the result list switches between best-match and tree display order without changing the selected target.
 11. A search with no match shows `No matches for "<query>"` in the
     commands pane in place of the rows, and the title counts 0. The
     cursor and the detail page are the row's from before `/` while typing
     (a later keystroke that matches jumps again), and `↑`/`↓` do not move
     the hidden cursor. A keystroke never shows the unfiltered tree or the
     notice for a query that has matches.
-12. Search has two states. While typing, the bar shows `›` and the
-    keyword. `Enter` jumps to the first match and focuses the commands
-    list, keeping keyword and filter; the bar then shows the keyword
-    without the marker. `Esc` while typing cancels: keyword and filter
-    clear and the cursor returns to the row it was on before `/`. `Esc` in
-    the filtered list clears keyword and filter and the cursor stays on
-    its row, opening that row's ancestors if the filter alone was
-    showing it. `/` in the filtered list reopens the box with the keyword,
-    editable, and `Enter` jumps to the first match again.
-13. Marking. A commands-list row that matched, by its own name or by one
-    of its entities, is bold; the letters of its own name that matched are
-    underlined, every occurrence of every word, and a row shown only so its
-    descendants keep their shape stays plain. The selected row is on the selection bar (§9.2). On the
-    selected command's page every entity row that matched, in the current
-    mode, has the accent bar `▌` in its left margin column (`|` in the
-    ASCII glyph set) and every occurrence of every word in its spellings
-    underlined, including the `no-` of a `[no-]` spelling when the `--no-`
-    form matched; the row is not bold. The current match, the entity the jump or `n`/`p`
-    last landed on, is the only row on the selection bar, across its whole
-    width inside the padding and over every line it wraps to. There is
-    none until a jump or `n`/`p` sets one, and a manual scroll ends it.
-    This holds under `NO_COLOR`: the bar is a glyph, underline is a
-    modifier and the current match is reversed. The jump target scrolls
-    into view as before.
-14. Counts. A list row with matching entities ends in a muted count
-    right-aligned in a slot of fixed width 9, `  1 found`, ` 14 found`,
-    `99+ found` from 100 up, followed by a margin of one column before
-    the pane border. The slot is reserved for every row while any row has
-    a count, so no row changes width, and a summary is cut before it.
-    The slot, its 2-column gap and the margin take 12 columns. They are
-    reserved only while a summary would still have ROOM beside them
-    (§9.4); a narrower pane drops the counts first. A row that matched
-    only by its own name has no count. Wide mode counts the entities its
-    match returned.
-15. `n` and `p` step through the selected command's matching entity rows
-    in page order, from the commands list or the detail pane, wrapping at
-    the ends, and set the current match. `N` and `P` do the same, because
-    command letters work in either case (§2). They do nothing without an
-    active search, and the footer names them (`n/p match`) only while one
-    is active.
+12. Search has a typing state and a result-list state.
+    While typing, the bar shows `›` and the keyword.
+    Enter focuses the result list and preserves the chosen hit.
+    Enter on a result leaves search and reveals that target in the tree.
+    The keyword remains available when `/` opens search again.
+    Esc in either search state cancels and restores the saved tree cursor and viewport.
+    Cancellation clears the keyword.
+    Under `--print-selection`, accepting a result never prints; the next Enter on its tree row prints.
+13. Result command paths and summaries are muted.
+    Entity names are accent; command names are bold.
+    Matched letters in paths and names are underlined with `substring_indices`.
+    Selection uses the selection bar (§9.2).
+    Ordinary tree rows have no search-hit bold style.
+    Command pages retain matching-entity margin bars and spelling underlines.
+    Their current `n`/`p` match alone uses the full-row selection bar.
+    These marks remain available after a result is accepted.
+    Manual page scrolling ends the current page match, without changing an item-row selection.
+14. The result title counts hits, including individual documented items.
+    Tree rows have no per-command `N found` count slots.
+    Result names take width before command paths or summaries (§9.1 rule 12).
+15. `n` and `p` step through matching entities on a command page in page order and wrap at the ends.
+    They work while results are shown or after a result is accepted.
+    They do nothing in a single-item document or without retained search marks.
+    `N` and `P` perform the same actions.
+    The footer names `n/p match` only when a command page has search marks.
 16. Suggestion. While the box is being typed in, a dim suggestion follows
     the typed text and never changes the input. It shows where `Enter` will
     take you, which is the first jump target's best spelling (or a
@@ -2828,15 +2818,16 @@ expects: `--blocksize` for `size`, `--sysroot` for `root`. It also needed
 rules about how the query starts, which no one could see. One contains
 rule has no hidden cases, and the tiers keep the best match first. The
 suggestion covers the cost of typing a spelling out: it shows where the
-jump will land, and offers the nearest name after a typo. A flat result list rendered with `depth = path.len() - 1` produces
-indentation pointing at ancestors that aren't on screen, which is why
-matching force-expands the ancestor chain instead; with a flat list,
-expand/collapse keys would mutate state nothing reads. Matching is plain
-code because `nucleo` 0.5's substring atoms missed `--squash` typed in
-full against a row containing it.
+jump will land, and offers the nearest name after a typo.
+Flat rows put ranked matches in one visible navigation order.
+The command-path column supplies context without indenting rows under absent ancestors.
+Enter restores tree context before a selection can reach the shell.
+Expansion keys stay inactive while the flat list is shown.
+Matching uses plain code because `nucleo` 0.5 missed full `--squash` substring queries.
 
-**Implemented in.** `mandible-search/src/lib.rs` and
-`mandible-tui/src/search_rank.rs`.
+**Implemented in.** `mandible-search/src/lib.rs`,
+`mandible-tui/src/search_rank.rs`, `mandible-tui/src/app/results.rs`,
+and `mandible-tui/src/render/tree_pane/results.rs`.
 
 ---
 
@@ -3561,6 +3552,18 @@ maintainer rulings that resolved a design tension, recorded here so neither
 is re-litigated.
 
 ### Maintainer decisions, recorded so they are not re-litigated
+
+**Documented items are tree rows; search uses flat results (2026-11-27).**
+Commands expose their items through collapsible section headings before their subcommands.
+Only commands without subcommands open those headings by default.
+This shape rule preserves command navigation without tool-specific behavior.
+An item selection shows its complete metadata in a single-item document.
+Search lists individual ranked hits with a command-path column instead of a filtered hierarchy.
+The list keeps ranking and arrow navigation in the same order.
+Enter reveals the exact tree row before shell acceptance.
+Esc restores the cursor and viewport saved before search.
+This replaces the command-only tree, hierarchy-preserving search, hit-row bold style, and per-command match counts.
+
 
 **A tool that returns its root help for every subcommand is shown as-is
 (2026-08-12). Superseded by the 2026-09-04 ruling below on a node whose

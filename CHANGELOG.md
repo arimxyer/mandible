@@ -11,14 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - mandible opens inline, below the prompt, in half the terminal by default; `f` switches to the full screen and back, `--fullscreen` or `[ui] start = "fullscreen"` opens full-screen, and `--height` or `[ui] height` sets the inline rows as a count or a percentage.
 - While commands are still being read, the search bar counts them (`search · names · reading 12 commands`), so a query that finds nothing yet is not taken as an answer.
+- Documented flags, positionals, modifiers, and environment variables have collapsible tree sections and single-item detail pages with their recorded metadata.
 
 ### Changed
 
 - Search jumps to a flag whose name matches before one that matches only in its description, in both modes: `context` in grep lands on `--context`, not `--before-context`, and a word typed without dashes counts as an exact name (`squash` for `--squash`).
+- Search shows flat ranked results with command-path context; `s` changes result order, Enter reveals the exact tree row, and Esc restores the cursor from before search.
 
 ### Fixed
 
 - The mouse wheel scrolls the commands pane all the way down instead of stopping where the selection would leave the screen, and each wheel step moves 3 rows or lines in either pane.
+- Collapsing an item section after wheel scrolling keeps mouse clicks aligned with the visible rows.
 
 ## [0.9.1] - 2026-11-14
 

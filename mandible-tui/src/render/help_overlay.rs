@@ -17,18 +17,16 @@ const BINDINGS: &[(Option<&str>, &str)] = &[
     (Some("↑ ↓  k j"), "Move selection"),
     (Some("PgUp PgDn"), "Move 10 rows, or scroll a screenful"),
     (Some("Home End"), "First or last row, or top or bottom"),
-    (Some(EXPAND_KEYS), "Expand"),
-    (Some("←  h"), "Collapse, or jump to parent"),
+    (Some(EXPAND_KEYS), "Expand command or heading"),
+    (Some("←  h"), "Collapse, or select parent"),
     (Some("Tab"), "Switch between tree and detail"),
     (None, "SEARCH"),
     (Some("/"), "Search; again to widen names → everything"),
     (Some("Tab"), "In the box: take the dim suggestion"),
+    (Some("Enter"), "Box: results. List: tree row"),
     (Some("n"), "Next match on the page"),
     (Some("p"), "Previous match"),
-    (
-        Some("Esc"),
-        "Back to column 0 if scrolled sideways; else clear the search. In the box: Enter keeps it, Esc cancels it",
-    ),
+    (Some("Esc"), "Column 0 first; else cancel search"),
     (None, "VIEW"),
     (
         Some("t"),
@@ -36,10 +34,7 @@ const BINDINGS: &[(Option<&str>, &str)] = &[
     ),
     (Some("w"), "Wrap text, or scroll it sideways, in this view"),
     (Some("f"), "Full-screen, or back to inline below the prompt"),
-    (
-        Some("s"),
-        "Sort the focused pane A–Z; the detail pane sorts within each section first",
-    ),
+    (Some("s"), "Sort A–Z; results best/tree"),
     (
         Some("h l  ← →"),
         "Scroll sideways when wrap is off (detail pane focused)",
@@ -69,7 +64,7 @@ fn bindings(print_selection: bool) -> Vec<(Option<&'static str>, &'static str)> 
     }
     if let Some(at) = rows.iter().position(|(key, _)| *key == Some(EXPAND_KEYS)) {
         rows[at].0 = Some("→  l");
-        rows.insert(at + 1, (Some("Enter"), "Print this selection and exit"));
+        rows.insert(at + 1, (Some("Enter"), "Tree: print selection and exit"));
     }
     rows
 }
@@ -353,9 +348,7 @@ mod tests {
         assert_eq!(bindings(false), BINDINGS.to_vec());
     }
 
-    /// In `--print-selection`, `Enter` is documented once, as the accept
-    /// key — the Expand row must not also claim it, or the overlay
-    /// contradicts itself about the only key the mode moved.
+    /// Enter keeps distinct tree and search actions under print-selection.
     #[test]
     fn print_selection_moves_enter_off_the_expand_row() {
         let rows = bindings(true);
@@ -367,12 +360,13 @@ mod tests {
             .iter()
             .filter(|(key, _)| key.is_some_and(|k| k.contains("Enter")))
             .collect();
-        assert_eq!(enter.len(), 1, "exactly one Enter row: {enter:?}");
-        assert_eq!(enter[0].1, "Print this selection and exit");
+        assert_eq!(enter.len(), 2, "tree and search each document Enter");
+        assert_eq!(enter[0].1, "Tree: print selection and exit");
+        assert_eq!(enter[1].1, "Box: results. List: tree row");
         // Expansion keeps its other two keys, so nothing is unreachable.
         assert!(rows
             .iter()
-            .any(|(key, desc)| *key == Some("→  l") && *desc == "Expand"));
+            .any(|(key, desc)| *key == Some("→  l") && *desc == "Expand command or heading"));
     }
 
     fn area(w: u16, h: u16) -> Rect {

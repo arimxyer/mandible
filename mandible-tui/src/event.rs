@@ -98,21 +98,13 @@ pub(crate) fn command_key(key: KeyEvent) -> KeyEvent {
 
 fn handle_search_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
     match key.code {
-        // Esc cancels the search; Enter keeps it: jump to the first match
-        // and hand focus to the commands list, filter and keyword kept
-        // (spec §2). Accepting a selection under `--print-selection` is a
-        // key of the list, not of the box.
+        // Search acceptance never prints a shell selection (§2).
         KeyCode::Esc => app.cancel_search(),
         KeyCode::Enter => app.accept_search(),
         KeyCode::Backspace => app.search_backspace(),
         // Tab takes the dim suggestion; without one it does nothing.
         KeyCode::Tab => app.accept_ghost(),
-        // Arrows move the (filtered) tree selection without leaving the
-        // search box, so the result the user is about to land on is
-        // visible while still typing — Esc/Enter to actually move focus
-        // to the tree remain available for anyone who wants that instead.
-        // Letters go to search_input_char below, not here, so typing
-        // "j"/"k" always searches rather than navigating.
+        // Arrow keys walk results; typed letters remain search input (§10).
         KeyCode::Down => app.move_down(),
         KeyCode::Up => app.move_up(),
         // `/` while already in the box toggles what search matches
@@ -136,15 +128,7 @@ fn handle_tree_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
         KeyCode::Home => app.tree_home(),
         KeyCode::End => app.tree_end(),
         KeyCode::Enter if app.showing_results() => app.accept_result(),
-        // `--print-selection` only: Enter accepts the selection and quits.
-        // Bound here rather than in `handle_key` so accepting is a property
-        // of *browse* focus: while the search box has focus Enter keeps its
-        // ordinary meaning, and the mode changes only what accepting does.
-        // Guarded rather than folded into the arm below so that with the
-        // mode off this function is byte-for-byte the one that shipped —
-        // `→`, `Enter` and `l` all expand, exactly as spec §2's table says.
-        // Expansion keeps both its other keys in the mode, so nothing
-        // becomes unreachable.
+        // Shell acceptance follows result-to-tree acceptance (§2).
         KeyCode::Enter if app.print_selection => {
             return app.selection_command().map(Effect::PrintSelection)
         }
@@ -458,17 +442,7 @@ mod tests {
         );
     }
 
-    /// Accepting is bound to *browse* focus, not to `Enter` globally: with
-    /// the search box focused, `Enter` under `--print-selection` does what
-    /// it does without the flag — closes search focus, keeps the filter,
-    /// prints nothing. Otherwise the mode takes the only key that leaves
-    /// the box and leaves `Esc` (which clears the filter on a second press)
-    /// as the sole way out, changing how searching works rather than only
-    /// what accepting does.
-    ///
-    /// The second half of the test is the reason the first half is safe:
-    /// one more `Enter`, now from the tree, still accepts and still carries
-    /// the flag search landed on, so the journey ends where it always did.
+    /// Search-box Enter and result Enter never print; tree Enter does.
     #[test]
     fn enter_keeps_its_search_meaning_under_print_selection() {
         let mut a = flag_app();

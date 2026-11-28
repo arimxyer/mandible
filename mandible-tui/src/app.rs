@@ -143,8 +143,7 @@ pub struct App {
     dirty: bool,
     /// Index into `rows` of the currently selected tree row.
     pub selected: usize,
-    /// The search keyword: what is typed while the box has focus, and the
-    /// filter in effect once `Enter` has moved focus to the list.
+    /// The editable search keyword, retained after accepting a result.
     pub search_query: String,
     /// The tree row and viewport saved when search opens.
     pre_search_target: Option<selection::RowTarget>,
@@ -515,10 +514,7 @@ impl App {
         app
     }
 
-    /// The currently active filter text, if any: the search keyword while
-    /// typing and after `Enter`. Also used by the tree pane to compute
-    /// which characters within a row's name matched, for underlining
-    /// (spec §9.2).
+    /// The query currently displayed as a flat result list.
     pub fn active_filter(&self) -> Option<&str> {
         (self.results_active && !self.search_query.is_empty()).then_some(self.search_query.as_str())
     }
@@ -822,6 +818,9 @@ impl App {
         if self.tree_viewport == 0 {
             return;
         }
+        self.tree_scroll = self
+            .tree_scroll
+            .min(self.rows.len().saturating_sub(self.tree_viewport));
         if self.tree_wheel_anchor == Some(self.selected) {
             return;
         }

@@ -76,3 +76,45 @@ fn sorting_keeps_the_exact_item_selected() {
     app.set_detail_sort(crate::sort::DetailSort::Sections);
     assert_eq!(app.selected_row().unwrap().kind, RowKind::Item((1, 0)));
 }
+
+#[test]
+fn collapsed_sections_keep_mouse_indices_on_the_drawn_rows() {
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+    let mut root = command("tool");
+    root.entities = (0..40)
+        .map(|i| {
+            let mut flag = Entity::new(EntityKind::Flag, Provenance::default());
+            flag.spellings.push(Spelling::long(format!("flag-{i}")));
+            flag
+        })
+        .collect();
+    let mut app = App::new("tool".into(), root);
+    app.tree_viewport = 28;
+    app.select_index(2);
+    app.wheel_tree(3);
+    app.collapse_or_jump_to_parent();
+    app.collapse_or_jump_to_parent();
+    assert_eq!(app.rows().len(), 2);
+    assert_eq!(
+        app.tree_scroll, 0,
+        "collapsed rows must clamp the mouse index offset"
+    );
+    let regions = crate::layout::compute(ratatui::layout::Rect::new(0, 0, 110, 34), Focus::Tree);
+    let tree = regions.tree.unwrap();
+    let click = MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: tree.x + 3,
+        row: tree.y + 2,
+        modifiers: KeyModifiers::NONE,
+    };
+    assert_eq!(crate::event::handle_mouse(&mut app, click, &regions), None);
+    app.ensure_rows_fresh();
+    assert_eq!(app.rows().len(), 42);
+    let item_click = MouseEvent {
+        column: tree.x + 9,
+        row: tree.y + 3,
+        ..click
+    };
+    crate::event::handle_mouse(&mut app, item_click, &regions);
+    assert_eq!(app.selected_row().unwrap().kind, RowKind::Item((1, 0)));
+}

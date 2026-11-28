@@ -1,7 +1,4 @@
-//! The status bar: keybinding hints, or a transient status message (spec
-//! §2's footer row: `↑↓ move   → expand   / search   y copy   ? help   q
-//! quit`; `→`'s label has since grown a second meaning, spec §9, see
-//! [`hints`]).
+//! Contextual action hints and the selected target's provenance.
 
 use crate::app::App;
 use crate::sanitize::{
@@ -14,19 +11,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 
-/// One footer, true everywhere, never focus-conditional: `Ctrl-C` rather
-/// than `q` (the only key that quits from every focus, since `q` types
-/// the letter in the search box), `Esc` named explicitly, wide separators
-/// between hints. Built per-frame because the arrow glyphs depend on what
-/// the terminal can draw ([`crate::glyphs`]).
-///
-/// `←→` names both of its meanings at once (tree collapse/expand vs.
-/// detail-pane horizontal scroll) rather than picking one focus's
-/// meaning, the same way `↑↓ move` already does for tree/detail scroll.
-/// The label depends on `horizontal_scroll_enabled` (the config, not
-/// focus): with `[ui] horizontal_scroll = false` the footer must not
-/// advertise a disabled behavior (spec §9), so it falls back to `expand`
-/// alone.
+/// Common bindings before the selected view supplies its action labels.
 fn hints(
     glyphs: crate::glyphs::Glyphs,
     horizontal_scroll_enabled: bool,
@@ -40,10 +25,7 @@ fn hints(
         format!("{} expand", glyphs.arrows_horizontal)
     };
     let mut hints = Vec::new();
-    // First in the list, so it is the last hint a narrowing row drops:
-    // under `--print-selection` this is the key the whole invocation
-    // exists for, and it is the one key whose meaning differs from the
-    // one a reader already knows.
+    // The first hint survives longest when the row narrows (§9.4).
     if print_selection {
         hints.push("Enter select".to_string());
     }
@@ -79,25 +61,43 @@ const PINNED_HINTS: usize = 2;
 /// hints don't start hard against the screen edge one row below a border.
 const LEFT_MARGIN: &str = "  ";
 
-/// Join as many hints as fit, always keeping `? help` and `^C quit`
-/// whole: hints are dropped from the least important end, never
-/// mid-word truncated. `^C quit` is the escape hatch; `?` is what makes
-/// everything dropped from the middle discoverable again.
-fn hints_for_width(
-    width: usize,
-    glyphs: crate::glyphs::Glyphs,
-    horizontal_scroll_enabled: bool,
-    print_selection: bool,
-    searching: bool,
-    accepting: bool,
-) -> String {
-    let all = hints(
-        glyphs,
-        horizontal_scroll_enabled,
-        print_selection,
-        searching,
-        accepting,
+fn context_hints(app: &App) -> Vec<String> {
+    let mut all = hints(
+        app.glyphs,
+        app.horizontal_scroll_enabled,
+        app.print_selection,
+        !app.hit_marks().query.is_empty() && !app.no_match() && app.selected_entity().is_none(),
+        app.focus == crate::app::Focus::Search,
     );
+    if app.showing_results() {
+        all.retain(|hint| {
+            !hint.starts_with(app.glyphs.arrows_horizontal) && !hint.starts_with("Enter ")
+        });
+        let enter = if app.focus == crate::app::Focus::Search {
+            "Enter results"
+        } else {
+            "Enter tree"
+        };
+        all.insert(0, enter.to_string());
+        for hint in &mut all {
+            if hint == "s sort" {
+                *hint = "s order".to_string();
+            }
+            if hint == "Esc back" {
+                *hint = "Esc cancel".to_string();
+            }
+        }
+    } else if app.selected_entity().is_some() && app.focus == crate::app::Focus::Tree {
+        for hint in &mut all {
+            if hint.starts_with(app.glyphs.arrows_horizontal) {
+                *hint = "Left parent".to_string();
+            }
+        }
+    }
+    all
+}
+
+fn fit_hints(width: usize, all: &[String]) -> String {
     let split = all.len().saturating_sub(PINNED_HINTS);
     let (rest, pinned) = all.split_at(split);
     let pinned_len: usize = pinned.iter().map(|h| h.chars().count()).sum::<usize>()
@@ -166,14 +166,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
 
     let margin_width = display_width(LEFT_MARGIN) * 2;
     let hints_budget = width.saturating_sub(right_width + margin_width + 2);
-    let hints = hints_for_width(
-        hints_budget,
-        app.glyphs,
-        app.horizontal_scroll_enabled,
-        app.print_selection,
-        app.active_filter().is_some() && !app.no_match(),
-        app.focus == crate::app::Focus::Search,
-    );
+    let hints = fit_hints(hints_budget, &context_hints(app));
 
     let mut spans = vec![
         Span::raw(LEFT_MARGIN),
@@ -205,6 +198,16 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
 /// status instead, muted rather than warning-colored: nothing degraded
 /// here, so the sanctioned warning color (§9.2) does not apply.
 fn right_text(app: &App) -> Option<(String, Style)> {
+    if let Some(entity) = app.selected_entity().filter(|_| !app.showing_verbatim()) {
+        let sources = entity
+            .provenance
+            .sources
+            .iter()
+            .map(mandible_core::Source::label)
+            .collect::<Vec<_>>()
+            .join(", ");
+        return (!sources.is_empty()).then(|| (sources, style::muted(app.palette)));
+    }
     let node = app.selected_node()?;
     if node.same_as_ancestor {
         return Some(("same as parent".to_string(), style::muted(app.palette)));
@@ -221,6 +224,28 @@ fn right_text(app: &App) -> Option<(String, Style)> {
 
 #[cfg(test)]
 mod tests {
+    /// Join as many hints as fit, always keeping `? help` and `^C quit`
+    /// whole: hints are dropped from the least important end, never
+    /// mid-word truncated. `^C quit` is the escape hatch; `?` is what makes
+    /// everything dropped from the middle discoverable again.
+    #[cfg(test)]
+    fn hints_for_width(
+        width: usize,
+        glyphs: crate::glyphs::Glyphs,
+        horizontal_scroll_enabled: bool,
+        print_selection: bool,
+        searching: bool,
+        accepting: bool,
+    ) -> String {
+        let all = hints(
+            glyphs,
+            horizontal_scroll_enabled,
+            print_selection,
+            searching,
+            accepting,
+        );
+        fit_hints(width, &all)
+    }
     use super::*;
 
     #[test]
