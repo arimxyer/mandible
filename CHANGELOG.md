@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Probe deadlines now cover inherited output pipes, kill detached Linux descendants, and reap orphan zombies in contained sweeps.
+
 ## [0.9.1] - 2026-11-14
 
 ### Added

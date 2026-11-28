@@ -13,7 +13,6 @@ block	2	mandible-extract/src/completion_script/mod.rs
 block	1	mandible-extract/src/exec/canary.rs
 block	3	mandible-extract/src/exec/containment.rs
 block	1	mandible-extract/src/exec/mod.rs
-block	1	mandible-extract/src/exec/reap.rs
 block	6	mandible-extract/src/exec/spawn.rs
 block	1	mandible-extract/src/framework/artifact.rs
 block	1	mandible-extract/src/framework/mod.rs
@@ -128,7 +127,6 @@ ratio	1	mandible-extract/src/exec/canary.rs
 ratio	1	mandible-extract/src/exec/containment.rs
 ratio	1	mandible-extract/src/exec/mod.rs
 ratio	1	mandible-extract/src/exec/policy.rs
-ratio	1	mandible-extract/src/exec/reap.rs
 ratio	1	mandible-extract/src/exec/spawn.rs
 ratio	1	mandible-extract/src/framework/help_text_signature.rs
 ratio	1	mandible-extract/src/framework/mod.rs

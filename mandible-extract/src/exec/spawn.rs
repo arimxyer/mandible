@@ -105,7 +105,7 @@ pub struct ExecOutput {
     /// The process's exit code, if it exited normally (not via signal, and
     /// not timed out).
     pub exit_code: Option<i32>,
-    /// True if the wall-clock cap was hit and the process group was killed.
+    /// True if the wall-clock cap was hit by the child or its output pipes.
     pub timed_out: bool,
 }
 
@@ -285,7 +285,7 @@ pub fn run_inert(
     token.apply(&mut cmd);
 
     let spawn_result = spawn_with_etxtbsy_retry(&mut cmd);
-    let mut child = match spawn_result {
+    let (mut child, _owner) = match spawn_result {
         Ok(child) => child,
         Err(source) => {
             return Err(ExecError::Spawn {
@@ -295,45 +295,53 @@ pub fn run_inert(
         }
     };
 
+    let deadline = Instant::now() + timeout;
     let stdout_pipe = child.stdout.take().expect("stdout was piped");
     let stderr_pipe = child.stderr.take().expect("stderr was piped");
-    let stdout_handle = spawn_bounded_reader(stdout_pipe);
-    let stderr_handle = spawn_bounded_reader(stderr_pipe);
+    let stdout_handle = spawn_bounded_reader(stdout_pipe, deadline);
+    let stderr_handle = spawn_bounded_reader(stderr_pipe, deadline);
 
-    let deadline = Instant::now() + timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    break None;
+    let mut status = None;
+    let mut wait_error = None;
+    loop {
+        if status.is_none() {
+            match child.try_wait() {
+                Ok(result) => status = result,
+                Err(source) => {
+                    wait_error = Some(source);
+                    break;
                 }
-                thread::sleep(Duration::from_millis(20));
-            }
-            Err(source) => {
-                return Err(ExecError::Wait {
-                    path: path_str.clone(),
-                    source,
-                })
             }
         }
-    };
-
-    let timed_out = status.is_none();
-    if timed_out {
-        kill_process_group(&mut child);
-        let _ = child.wait();
+        if status.is_some() && stdout_handle.is_finished() && stderr_handle.is_finished() {
+            break;
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
     }
 
-    // Before joining the readers, not after: a descendant that escaped the
-    // process group still holds the inherited write end of both pipes, so
-    // the readers would sit at a never-arriving EOF until it exited.
-    // Deliberately unconditional, not gated on `timed_out` — the leak this
-    // fixes comes from probes that complete normally.
+    if status.is_none() {
+        kill_process_group(&mut child);
+        // A changed group must not defeat the direct-child kill (§6 rule 4).
+        let _ = child.kill();
+        let reap_deadline = Instant::now() + Duration::from_millis(100);
+        while matches!(child.try_wait(), Ok(None)) && Instant::now() < reap_deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
     reap::reap_probe_descendants(token.value());
 
-    let stdout = stdout_handle.join().unwrap_or_default();
-    let stderr = stderr_handle.join().unwrap_or_default();
+    let (stdout, stdout_cut) = stdout_handle.join().unwrap_or_default();
+    let (stderr, stderr_cut) = stderr_handle.join().unwrap_or_default();
+    if let Some(source) = wait_error {
+        return Err(ExecError::Wait {
+            path: path_str,
+            source,
+        });
+    }
+    let timed_out = status.is_none() || stdout_cut || stderr_cut;
 
     // Undo the redirect in the text before anything downstream sees it, so
     // every tier and view gets the masked form without knowing this
@@ -343,7 +351,11 @@ pub fn run_inert(
     Ok(ExecOutput {
         stdout,
         stderr,
-        exit_code: status.and_then(|s| exit_code_of(&s)),
+        exit_code: if timed_out {
+            None
+        } else {
+            status.and_then(|s| exit_code_of(&s))
+        },
         timed_out,
     })
 }
@@ -499,11 +511,13 @@ fn replace_bytes(haystack: &[u8], needle: &[u8], replacement: &[u8]) -> Vec<u8> 
 /// refuse to exec a just-written, just-`chmod`ed file another process
 /// still has open. A narrow, well-known race with a standard fix.
 #[cfg(unix)]
-fn spawn_with_etxtbsy_retry(cmd: &mut Command) -> std::io::Result<Child> {
+fn spawn_with_etxtbsy_retry(
+    cmd: &mut Command,
+) -> std::io::Result<(Child, super::children::ChildOwner)> {
     const MAX_ATTEMPTS: u32 = 5;
     let mut last_err = None;
     for attempt in 0..MAX_ATTEMPTS {
-        match cmd.spawn() {
+        match super::children::spawn(cmd) {
             Ok(child) => return Ok(child),
             Err(e) if e.raw_os_error() == Some(libc::ETXTBSY) && attempt + 1 < MAX_ATTEMPTS => {
                 thread::sleep(Duration::from_millis(10 * (attempt as u64 + 1)));
@@ -516,36 +530,75 @@ fn spawn_with_etxtbsy_retry(cmd: &mut Command) -> std::io::Result<Child> {
 }
 
 #[cfg(not(unix))]
-fn spawn_with_etxtbsy_retry(cmd: &mut Command) -> std::io::Result<Child> {
-    cmd.spawn()
+fn spawn_with_etxtbsy_retry(
+    cmd: &mut Command,
+) -> std::io::Result<(Child, super::children::ChildOwner)> {
+    super::children::spawn(cmd)
 }
 
 fn exit_code_of(status: &std::process::ExitStatus) -> Option<i32> {
     status.code()
 }
 
-fn spawn_bounded_reader<R>(mut pipe: R) -> thread::JoinHandle<Vec<u8>>
+#[cfg(unix)]
+fn spawn_bounded_reader<R>(mut pipe: R, deadline: Instant) -> thread::JoinHandle<(Vec<u8>, bool)>
+where
+    R: Read + std::os::fd::AsRawFd + Send + 'static,
+{
+    thread::spawn(move || {
+        use nix::fcntl::{fcntl, FcntlArg, OFlag};
+        let fd = pipe.as_raw_fd();
+        let nonblocking = fcntl(fd, FcntlArg::F_GETFL)
+            .and_then(|flags| {
+                fcntl(
+                    fd,
+                    FcntlArg::F_SETFL(OFlag::from_bits_truncate(flags) | OFlag::O_NONBLOCK),
+                )
+            })
+            .is_ok();
+        if !nonblocking {
+            return (Vec::new(), true);
+        }
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 64 * 1024];
+        loop {
+            if Instant::now() >= deadline {
+                return (buf, true);
+            }
+            match pipe.read(&mut chunk) {
+                Ok(0) => return (buf, false),
+                Ok(n) => {
+                    let remaining = PER_STREAM_CAP.saturating_sub(buf.len());
+                    buf.extend_from_slice(&chunk[..n.min(remaining)]);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(2));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => return (buf, false),
+            }
+        }
+    })
+}
+
+#[cfg(not(unix))]
+fn spawn_bounded_reader<R>(mut pipe: R, deadline: Instant) -> thread::JoinHandle<(Vec<u8>, bool)>
 where
     R: Read + Send + 'static,
 {
     thread::spawn(move || {
         let mut buf = Vec::new();
         let mut chunk = [0u8; 64 * 1024];
-        loop {
+        while Instant::now() < deadline {
             match pipe.read(&mut chunk) {
-                Ok(0) => break,
+                Ok(0) | Err(_) => return (buf, false),
                 Ok(n) => {
-                    if buf.len() < PER_STREAM_CAP {
-                        let remaining = PER_STREAM_CAP - buf.len();
-                        buf.extend_from_slice(&chunk[..n.min(remaining)]);
-                    }
-                    // Keep draining past the cap so the child never blocks
-                    // writing into a full OS pipe buffer.
+                    let remaining = PER_STREAM_CAP.saturating_sub(buf.len());
+                    buf.extend_from_slice(&chunk[..n.min(remaining)]);
                 }
-                Err(_) => break,
             }
         }
-        buf
+        (buf, true)
     })
 }
 
