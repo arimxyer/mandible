@@ -117,6 +117,11 @@ pub struct Cli {
     /// terminal like `40%`. Overrides `[ui] height`; the default is `50%`.
     #[arg(long, value_name = "ROWS|N%")]
     pub height: Option<mandible_core::config::Height>,
+
+    /// Disable mouse capture and input in both screen modes.
+    /// Overrides `[ui] mouse`; terminal scrolling and text selection stay native.
+    #[arg(long)]
+    pub no_mouse: bool,
 }
 
 impl Cli {
@@ -208,6 +213,13 @@ mod tests {
     fn parse(args: &[&str]) -> Cli {
         Cli::try_parse_from(std::iter::once("mandible").chain(args.iter().copied()))
             .expect("should parse")
+    }
+
+    #[test]
+    fn no_mouse_is_optional_in_both_screen_modes() {
+        assert!(!parse(&["git"]).no_mouse);
+        assert!(parse(&["--no-mouse", "--inline", "git"]).no_mouse);
+        assert!(parse(&["--no-mouse", "--fullscreen", "git"]).no_mouse);
     }
 
     /// Issue #70: `cargo clippy` is a real command that `cargo --help` never

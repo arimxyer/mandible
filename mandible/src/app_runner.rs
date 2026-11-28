@@ -104,8 +104,9 @@ pub fn new_app(tool: String, stub: mandible_core::CommandNode, sink: terminal::S
 /// Run the interactive TUI for `app` until the user quits. Always restores
 /// the terminal on the way out, even if the loop returns an error.
 pub fn run(mut app: App, sink: terminal::Sink) -> anyhow::Result<()> {
-    let mut screen = terminal::Screen::open(sink, app.start_screen, app.inline_height)
-        .context("failed to initialize the terminal")?;
+    let mut screen =
+        terminal::Screen::open(sink, app.start_screen, app.inline_height, app.mouse_enabled)
+            .context("failed to initialize the terminal")?;
     if let Some(notice) = screen.take_notice() {
         app.notice.get_or_insert(notice);
     }
@@ -137,7 +138,7 @@ pub fn run(mut app: App, sink: terminal::Sink) -> anyhow::Result<()> {
 /// One terminal session spans the whole sample: the screen opens once
 /// here, full-screen, not once per tool, so moving from one tool to the
 /// next never flashes back to a bare shell prompt.
-pub fn run_review(dir: &Path, seed: u64) -> anyhow::Result<()> {
+pub fn run_review(dir: &Path, seed: u64, no_mouse: bool) -> anyhow::Result<()> {
     let path = audit::verdict_path(dir, seed);
     let manifest = audit::load(&path)?;
     if let Some(warning) = version_mismatch(&manifest.meta.mandible_version) {
@@ -152,13 +153,15 @@ pub fn run_review(dir: &Path, seed: u64) -> anyhow::Result<()> {
         return Ok(());
     }
 
+    let mouse = mandible_core::config::load().config.ui.mouse && !no_mouse;
     let mut screen = terminal::Screen::open(
         terminal::Sink::Stdout,
         mandible_core::config::ScreenMode::Fullscreen,
         mandible_core::config::Height::default(),
+        mouse,
     )
     .context("failed to initialize the terminal")?;
-    let result = run_review_loop(&mut screen, dir, seed);
+    let result = run_review_loop(&mut screen, dir, seed, mouse);
     let restore_result = screen.close().context("failed to restore the terminal");
     result.and(restore_result)
 }
@@ -175,7 +178,12 @@ fn version_mismatch(manifest_version: &str) -> Option<String> {
     ))
 }
 
-fn run_review_loop(screen: &mut terminal::Screen, dir: &Path, seed: u64) -> anyhow::Result<()> {
+fn run_review_loop(
+    screen: &mut terminal::Screen,
+    dir: &Path,
+    seed: u64,
+    mouse: bool,
+) -> anyhow::Result<()> {
     let path = audit::verdict_path(dir, seed);
     let mut manifest = audit::load(&path)?;
 
@@ -209,6 +217,7 @@ fn run_review_loop(screen: &mut terminal::Screen, dir: &Path, seed: u64) -> anyh
             mandible_core::Provenance::default(),
         );
         let mut app = new_app(entry.tool.clone(), stub, terminal::Sink::Stdout);
+        app.mouse_enabled = mouse;
         app.review = Some(review_overlay_for(&entry, remaining, total));
 
         match run_loop(screen, &mut app)? {

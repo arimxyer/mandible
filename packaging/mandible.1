@@ -193,6 +193,15 @@ The default is
 .BR 50% ,
 and the area never has fewer than 10 rows.
 .TP
+.B \-\-no\-mouse
+Disable mouse capture and mouse input in both screen modes.
+Overrides
+.BR "[ui] mouse = true" .
+The terminal keeps native scrollback and text selection.
+Keyboard controls stay the same, and
+.B f
+preserves this choice.
+.TP
 .B \-h\fR,\fB \-\-help
 Print help and exit.
 .TP

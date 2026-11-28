@@ -150,6 +150,8 @@ pub struct UiConfig {
     pub start: ScreenMode,
     /// The rows the inline area takes.
     pub height: Height,
+    /// Capture mouse input in either screen mode.
+    pub mouse: bool,
 }
 
 impl Default for UiConfig {
@@ -161,6 +163,7 @@ impl Default for UiConfig {
             ascii: false,
             start: ScreenMode::default(),
             height: Height::default(),
+            mouse: true,
         }
     }
 }
@@ -344,7 +347,13 @@ fn known_key(section: &str, key: &str) -> bool {
         (section, key),
         (
             "ui",
-            "raw_view" | "horizontal_scroll" | "description_preview" | "ascii" | "start" | "height"
+            "raw_view"
+                | "horizontal_scroll"
+                | "description_preview"
+                | "ascii"
+                | "start"
+                | "height"
+                | "mouse"
         ) | ("sort", "flags" | "commands")
             | ("colors", "theme")
     ) || (section == "colors" && Role::ALL.iter().any(|r| r.key() == key))
@@ -362,6 +371,7 @@ fn apply(config: &mut Config, section: &str, key: &str, item: &toml_edit::Item) 
         ("ui", "ascii") => set(&mut config.ui.ascii, flag),
         ("ui", "start") => set(&mut config.ui.start, word.and_then(ScreenMode::from_word)),
         ("ui", "height") => set(&mut config.ui.height, Height::from_item(item)),
+        ("ui", "mouse") => set(&mut config.ui.mouse, flag),
         ("sort", "flags") => set(&mut config.sort.flags, word.and_then(FlagSort::from_word)),
         ("sort", "commands") => set(
             &mut config.sort.commands,

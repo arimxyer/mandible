@@ -31,6 +31,7 @@ impl App {
         self.set_tree_sort(cfg.sort.commands == CommandSort::Az);
         self.start_screen = cfg.ui.start;
         self.inline_height = cfg.ui.height;
+        self.mouse_enabled = cfg.ui.mouse;
         if cfg.ui.raw_view && !self.raw_mode {
             self.toggle_raw_mode();
         }

@@ -182,6 +182,12 @@ rows. `--fullscreen` or `[ui] start = "fullscreen"` opens on the alternate
 screen, and `--inline` overrides that key. Quitting clears the area and puts
 the cursor back where it was. `--review` always opens full-screen.
 
+Mouse capture defaults to on in both modes. `[ui] mouse = false` or
+`--no-mouse` disables capture and mouse input for the whole session.
+`--no-mouse` overrides the file, and `f` preserves this choice.
+Without capture, the terminal keeps native scrollback and text selection.
+Keyboard controls do not change.
+
 mandible writes the cursor-position query to the stream it draws on and
 reads the reply from `/dev/tty`. When no reply arrives in 2 seconds, it
 opens full-screen and the footer says why. After each inline frame the
@@ -2466,7 +2472,10 @@ shrinks, and the only three questions allowed to decide it.
    wrapping off stops it.
 5. Markers. One family, one function (`fit::marker`), with the glyph set's
    ASCII fallback: `…` cut (`...`); `▲` `▼` more above or below (`^` `v`),
-   the `?` popup's own; `◀` `▶` more to the sides (`<` `>`). `▲` and `▼` are
+   the `?` popup's own; `◀` `▶` more to the sides (`<` `>`). Both panes
+   mark their hidden rows, including the commands tree and search results.
+   The left markers follow the viewport, even when wheel scrolling leaves
+   the selection outside it. `▲` and `▼` are
    bare glyphs, with no label, on the top and bottom border, in the same
    column: one rule cell in from the right corner (`─▲─╮`, `─▼─╯`), shown
    only while rows are hidden in that direction. A title never overwrites
@@ -2548,6 +2557,7 @@ wins, what a bad file costs, and how the `?` pop-up changes them.
 | `[ui] ascii` | `true`, `false` | `false` | Force the ASCII glyph set |
 | `[ui] start` | `"inline"`, `"fullscreen"` | `"inline"` | Where the TUI opens (§2). `--inline` and `--fullscreen` beat it |
 | `[ui] height` | A row count such as `20`, or a string such as `"20"` or `"40%"` | `"50%"` | The inline area's rows (§2), never below 10. `--height` beats it |
+| `[ui] mouse` | `true`, `false` | `true` | Capture mouse input in both screen modes (§2). `--no-mouse` disables it |
 | `[sort] flags` | `"tool"`, `"az-sections"`, `"az"` | `"tool"` | The detail pane's starting state for `s` |
 | `[sort] commands` | `"tool"`, `"az"` | `"tool"` | The commands pane's starting state for `s` |
 | `[colors] theme` | `"default"`, `"light"`, `"high-contrast"`, `"gruvbox-style"`, `"nord-style"`, `"dracula-style"`, `"catppuccin-style"`, `"custom"`, `"none"` | `"default"` | The colors (§9.2). `none` draws no colour, exactly what `NO_COLOR` gives |
@@ -2555,8 +2565,8 @@ wins, what a bad file costs, and how the `?` pop-up changes them.
 
    A theme is a value that yields the palette, so a new theme is a new
    value. There is no search-mode setting and no key-binding setting.
-   `[ui] start` and `[ui] height` act only when mandible opens, so the
-   settings tab has no row for them.
+   `[ui] start`, `[ui] height`, and `[ui] mouse` act only when mandible
+   opens, so the settings tab has no row for them.
 3. Precedence is environment variable, then file, then default. `NO_COLOR`
    and `TERM=dumb`, like output that is not a terminal, act as
    `theme = "none"`. `MANDIBLE_ASCII` beats `ascii`.

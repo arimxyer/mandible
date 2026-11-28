@@ -63,7 +63,7 @@ fn main() -> anyhow::Result<()> {
                 "mandible --review requires an interactive terminal (stdout is not a tty)."
             );
         }
-        return app_runner::run_review(&cli.audit_dir, seed);
+        return app_runner::run_review(&cli.audit_dir, seed, cli.no_mouse);
     }
 
     let Some(tool) = cli.target_tool() else {
@@ -215,6 +215,7 @@ fn main() -> anyhow::Result<()> {
     if let Some(height) = cli.height {
         app.inline_height = height;
     }
+    app.mouse_enabled &= !cli.no_mouse;
     // Held as an intent rather than acted on: the tree is a bare stub until
     // the background root fill lands, so there is nothing to select yet
     // (spec §5.2 step 1, §5.4).
