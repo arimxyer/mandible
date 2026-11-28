@@ -26,6 +26,7 @@ mod reflow;
 mod row_target;
 mod search_marks;
 mod section_plan;
+mod single;
 mod sort_hold;
 mod stack;
 mod usage_form;
@@ -112,6 +113,12 @@ fn render_impl(frame: &mut Frame, area: Rect, app: &App, cached: bool) {
     // degradation check below.
     if let Some(raw) = app.raw_help_for_selected() {
         render_raw_mode(frame, inner, app, raw);
+        draw_edge_markers(frame, area, app);
+        return;
+    }
+
+    if let Some(entity) = app.selected_entity() {
+        single::render(frame, inner, app, entity);
         draw_edge_markers(frame, area, app);
         return;
     }

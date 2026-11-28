@@ -10,9 +10,22 @@ use crate::probes::Probes;
 use mandible_core::CommandNode;
 use std::collections::HashSet;
 
+/// A row's address within its owning command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RowKind {
+    /// The command's complete page.
+    Command,
+    /// A collapsible documented-item section.
+    Heading(usize),
+    /// One documented item, identified in source order.
+    Item(crate::sort::RowId),
+}
+
 /// One visible row in the tree pane.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TreeRow {
+    /// The target within `path`.
+    pub kind: RowKind,
     /// This row's full name path from the root (spec §4.3 `NodeRef`
     /// convention: includes the root's own name).
     pub path: Vec<String>,
@@ -112,6 +125,7 @@ fn make_row(
     pending: bool,
 ) -> TreeRow {
     TreeRow {
+        kind: RowKind::Command,
         path,
         depth,
         name: node.name.clone(),

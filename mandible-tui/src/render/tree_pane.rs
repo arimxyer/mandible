@@ -446,6 +446,7 @@ mod tests {
 
     fn row(depth: usize, name: &str, summary: Option<&str>, has_children: bool) -> TreeRow {
         TreeRow {
+            kind: crate::tree::RowKind::Command,
             path: vec![name.to_string()],
             depth,
             name: name.to_string(),

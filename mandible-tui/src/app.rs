@@ -621,7 +621,7 @@ impl App {
         let Some(path) = self.pre_search_path.clone() else {
             return;
         };
-        let was = self.selected_path();
+        let was = self.selected_target();
         let build =
             |app: &App| flatten(&app.root, &app.expanded, None, &app.probes, app.sorts.tree);
         self.rows = build(self);
@@ -854,36 +854,10 @@ impl App {
         if self.no_match {
             return;
         }
-        let was = self.selected_path();
+        let was = self.selected_target();
         let last = self.rows.len().saturating_sub(1);
         self.selected = self.selected.saturating_add_signed(delta).min(last);
         self.settle_selection(was);
-    }
-
-    /// Finish a navigation keypress: drop the detail pane's scroll and any
-    /// flag target **only if the selection actually moved to a different
-    /// node**, then bring the new selection on screen.
-    ///
-    /// `was` is [`Self::selected_path`] read before the move. The path,
-    /// not the index, is what decides: collapsing the selected row
-    /// re-flattens the tree underneath it while the pane goes on
-    /// describing the same node, and that is not a move.
-    ///
-    /// Guarding this is the whole point. [`Self::reset_detail_scroll`]
-    /// exists for "the pane now describes a different node", but every
-    /// navigation path used to call it unconditionally, including on the
-    /// presses that go nowhere: `j` on the last row, `k` on the first,
-    /// either one on a single-node tree, a click on the row already
-    /// selected. Reading a long `FLAGS` list and pressing `j` once too
-    /// often threw the reader back to the top of a document they had
-    /// scrolled minutes into, with nothing on screen having changed to
-    /// explain it — a keypress that does nothing must do *nothing*.
-    fn settle_selection(&mut self, was: Option<Vec<String>>) {
-        if self.selected_path() != was {
-            self.selected_flag = None;
-            self.reset_detail_scroll();
-        }
-        self.follow_selection();
     }
 
     /// Scroll the tree pane the minimum amount needed to keep
@@ -1132,7 +1106,7 @@ impl App {
         if self.no_match {
             return;
         }
-        let was = self.selected_path();
+        let was = self.selected_target();
         let Some(row) = self.rows.get(self.selected).cloned() else {
             return;
         };
@@ -1180,7 +1154,7 @@ impl App {
     /// row clicks).
     pub fn select_index(&mut self, idx: usize) {
         self.ensure_rows_fresh();
-        let was = self.selected_path();
+        let was = self.selected_target();
         if idx < self.rows.len() {
             self.selected = idx;
         }
@@ -1278,7 +1252,7 @@ impl App {
     /// its ancestors when the filter was the only thing showing it. The
     /// detail pane keeps its place when the node is the one it described.
     fn restore_cursor(&mut self, path: Option<Vec<String>>) {
-        let was = self.selected_path();
+        let was = self.selected_target();
         self.ensure_rows_fresh();
         let Some(path) = path else {
             return;
@@ -1781,6 +1755,7 @@ impl App {
 
 mod ghost;
 mod hit_marks;
+mod selection;
 mod settings_keys;
 mod sort_keys;
 pub(crate) use hit_marks::{HitMarks, MatchRow};

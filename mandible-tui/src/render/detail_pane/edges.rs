@@ -42,6 +42,11 @@ pub(super) fn breadcrumb_title(path: &[String], glyphs: Glyphs, budget: usize) -
 /// the whole breadcrumb and the indicator fit `budget` columns, so the
 /// breadcrumb is cut the same way with or without it (spec §9.4).
 pub(super) fn detail_title(app: &App, path: &[String], budget: usize) -> Line<'static> {
+    if let Some(entity) = app.selected_entity() {
+        let mut item_path = path.to_vec();
+        item_path.push(entity_name_spec(entity));
+        return Line::from(breadcrumb_title(&item_path, app.glyphs, budget));
+    }
     let crumb = breadcrumb_title(path, app.glyphs, budget);
     let sorted =
         !app.showing_verbatim() && app.selected_node().is_some_and(|n| !n.same_as_ancestor);
