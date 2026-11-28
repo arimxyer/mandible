@@ -59,6 +59,7 @@ pub fn request(
             existing,
         })
     });
+    app.probes.walk_limit = ctx.warmer.walk_limit();
     if matches!(answer.decision, Decision::Queued | Decision::Promoted) {
         app.mark_pending(path);
     }
@@ -312,6 +313,30 @@ mod tests {
         let refused = rig.ask("t b", Urgency::User, true);
         assert_eq!(refused, Decision::Refused);
         assert!(!rig.app.is_pending(&p("t b")));
+        assert_eq!(rig.app.probes.walk_limit, None, "quitting is not the cap");
+    }
+
+    #[test]
+    fn a_capped_walk_reports_unread_commands_and_still_accepts_user_reads() {
+        let mut rig = Rig::new(2);
+        rig.warmer = Warmer::with_budget(2, 2);
+        assert_eq!(rig.app.probes.walk_limit, None);
+        rig.ask("t", Urgency::Walk, true);
+        rig.settle();
+        assert_eq!(rig.app.probes.walk_limit, Some(2));
+        assert!(rig.app.fill_finished(&p("t a")));
+        assert!(!rig.app.is_pending(&p("t b")));
+        assert_eq!(rig.spy.count(&p("t b")), 0);
+
+        assert_eq!(rig.ask("t b", Urgency::User, false), Decision::Queued);
+        rig.settle();
+        assert!(rig.app.fill_finished(&p("t b")));
+        assert_eq!(rig.app.probes.walk_limit, Some(2));
+
+        rig.warmer.reset();
+        rig.app.probes.reset();
+        rig.ask("t b", Urgency::Walk, false);
+        assert_eq!(rig.app.probes.walk_limit, None);
     }
 
     #[test]
@@ -323,6 +348,7 @@ mod tests {
             assert_eq!(rig.spy.count(&p(path)), 1, "{path}");
             assert!(rig.app.fill_finished(&p(path)), "{path}");
         }
+        assert_eq!(rig.app.probes.walk_limit, None);
     }
 
     /// Every trigger asks for a command the walk has waiting, and none of

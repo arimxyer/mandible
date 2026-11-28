@@ -27,7 +27,7 @@ use crate::tree::TreeRow;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Padding, Paragraph};
+use ratatui::widgets::{Block, Borders, Padding, Paragraph, Wrap};
 use ratatui::Frame;
 
 /// What a convention-discovered row says about itself (spec §5.4, §9.2).
@@ -140,7 +140,13 @@ fn render_no_match(frame: &mut Frame, inner: Rect, app: &App) {
         .padding(Padding::horizontal(1))
         .inner(inner);
     let notice = truncate_to_width_marker(&notice, usize::from(padded.width), glyphs_cut(app));
-    frame.render_widget(Paragraph::new(Line::from(notice)), padded);
+    let mut lines = vec![Line::from(notice)];
+    if app.probes.walk_limit.is_some() {
+        lines.push(Line::from(
+            "Some commands were not read; open them to search them.",
+        ));
+    }
+    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), padded);
 }
 
 /// The lines of the rows in view: `window` is `(first row, row count)`.
