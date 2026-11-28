@@ -550,6 +550,9 @@ entry's `tools` field and nothing else. It does not get a new entry.
   as-style =WORD placeholder-word choices are still read as choices, not
   alternative placeholders. Both remaining items need a fleet measurement of
   their false-positive cost before a rule can be admitted.
+  S-253 preserves pipe-separated value kinds when the description supplies
+  an input marker before a common type noun. This covers `claude --cloud`
+  and `pkg-config`/`pkgconf --personality`; the `as` form remains separate.
 - fleet: not measured, 2026-08-31
 
 ### S-029: stderr-only help behind a decorator banner
@@ -3401,6 +3404,8 @@ entry's `tools` field and nothing else. It does not get a new entry.
   member must match `^[a-z0-9][a-z0-9_.+-]*$`; a capitalized token
   (lvm2's `Number`) or one holding whitespace (fuser's `-n SPACE`, inside
   a `[...]` group this rule never opens) stays part of the placeholder.
+  S-253 handles bare, square-bracket and pipe-separated brace forms in the
+  shared engine. Its input-prose check does not change this angle-form floor.
   Once choices are read from the placeholder itself, S-130's own rule
   applies and `value_name` is dropped rather than kept twice. Scoped to
   the option-table path (`emit_flags_with`); the usage-synopsis path is
@@ -5902,6 +5907,16 @@ entry's `tools` field and nothing else. It does not get a new entry.
   placeholder and stays as written; `<a|b>` is S-155's. A positional counts
   only when its name is braced (`{auto|manual}`, S-153): a bare
   `device|mountpoint` operand names kinds of argument, and keeps its name.
+  A flag with no explicit choices keeps its value name when its description
+  puts `given`, `specified` or `named` immediately before a type noun also
+  present among its members. The nouns are `file`, `filename`, `path`, `dir`,
+  `directory`, `url`, `id`, `name`, `number`, `string` and `description`.
+  Matching ignores ASCII case and surrounding punctuation. Thus
+  `claude --cloud description|session_id|url` keeps its three value kinds
+  because the description says `given description`. Likewise,
+  `pkg-config`/`pkgconf --personality=triplet|filename` says `named 'filename'`.
+  A type noun alone is insufficient: `ld --sort-section name|alignment`
+  and `lto-dump -Wnormalized=[none|id|nfc|nfkc]` retain literal choices.
   The page draws a muted `{…}` where the name would be, inside the optional
   value's brackets when it has them (`--sort-common[={…}]`), and lists the
   values once on the `values:` line. A row with no description carries that
@@ -5914,6 +5929,24 @@ entry's `tools` field and nothing else. It does not get a new entry.
   0 subcommand and 0 positional losses and no status change. 41 of 266 corpus
   fixtures change their rendered page. The sweep does not count the flags
   that already carried choices and no name, which only change in display.
+  The input-prose study (2026-11-27) covers 320 corpus fixtures for 251 tools
+  and 183 alternation occurrences on flag-led rows in 555 captured text files.
+  A common type noun alone matches 16 occurrences, including two literal
+  choice lists: `ld --sort-section` and `lto-dump -Wnormalized`.
+  Requiring every member to be a common type noun matches seven occurrences
+  on `readelf` and misses all three defect fixtures.
+  Combining a type noun with input prose matches four rows across three
+  tools, with zero literal-choice false positives in these captures.
+  The full-PATH comparison (2026-11-27) covers 4979 command names per run.
+  `xtask sweep-diff` reports zero flag, subcommand and positional losses,
+  and zero count gains. It joins 4888 names, drops 91 truncated names and
+  excludes 123 near the timeout cap. All 4979 raw fingerprints show exactly
+  five corrected choice lists: `claude`, `pkg-config`, `pkgconf`,
+  `i686-pc-linux-gnu-pkg-config` and `x86_64-pc-linux-gnu-pkg-config`.
+  The four pkg-config names resolve to the same executable. No other choice
+  hash changes, and no choice-bearing entity disappears.
+  Hung `healthd`, `ultrabayd` and `iwpmd` probes required termination.
+  Their semantic fingerprints remain identical between both runs.
 
 ### S-254: a leading `[!]` marks an invertible flag row; heads written long first
 

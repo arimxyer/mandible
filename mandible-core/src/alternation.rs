@@ -39,6 +39,41 @@ fn operand_members(name: &str) -> Option<Vec<&str>> {
         .flatten()
 }
 
+fn is_value_type_noun(word: &str) -> bool {
+    matches!(
+        word,
+        "file"
+            | "filename"
+            | "path"
+            | "dir"
+            | "directory"
+            | "url"
+            | "id"
+            | "name"
+            | "number"
+            | "string"
+            | "description"
+    )
+}
+
+fn describes_input_value(members: &[&str], description: &str) -> bool {
+    let mut input_marker = false;
+    for word in description.split_ascii_whitespace() {
+        let word = word.trim_matches(|c: char| c.is_ascii_punctuation());
+        if input_marker
+            && members
+                .iter()
+                .any(|member| is_value_type_noun(member) && word.eq_ignore_ascii_case(member))
+        {
+            return true;
+        }
+        input_marker = ["given", "specified", "named"]
+            .iter()
+            .any(|marker| word.eq_ignore_ascii_case(marker));
+    }
+    false
+}
+
 impl Entity {
     /// True for a positional whose own name is a braced alternation that
     /// its `choices` already list; the page draws `{…}` in its place.
@@ -67,6 +102,16 @@ pub(crate) fn fold_alternation_values(entities: &mut [Entity]) {
             _ => None,
         };
         let Some(members) = members else { continue };
+        // An input marker before a type noun keeps the placeholder (S-253).
+        // corpus/claude/audit-seed and corpus/pkgconf/audit-seed.
+        if e.kind == EntityKind::Flag
+            && e.choices.is_empty()
+            && e.description
+                .as_ref()
+                .is_some_and(|text| describes_input_value(&members, text.as_str()))
+        {
+            continue;
+        }
         let same = e.choices.len() == members.len()
             && e.choices.iter().zip(&members).all(|(c, m)| c.name == *m);
         if e.choices.is_empty() {
@@ -83,6 +128,64 @@ pub(crate) fn fold_alternation_values(entities: &mut [Entity]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fold_flag(spec: &str, description: &str, choices: &[&str]) -> Entity {
+        let mut flag = Entity::flag_long("input", crate::Provenance::default());
+        flag.value_name = Some(spec.to_string());
+        flag.value_kind = ValueKind::Required;
+        flag.description = Some(crate::Text::sanitize(description));
+        flag.choices = choices.iter().map(|name| Choice::bare(*name)).collect();
+        fold_alternation_values(std::slice::from_mut(&mut flag));
+        flag
+    }
+
+    #[test]
+    fn input_prose_keeps_value_kind_alternations() {
+        for (spec, description) in [
+            (
+                "description|session_id|url",
+                "Create a session with the given description, or attach by session ID or URL",
+            ),
+            (
+                "triplet|filename",
+                "Set the personality to 'triplet' or a file named 'filename'",
+            ),
+            ("path|url", "Read the specified path or URL"),
+        ] {
+            let flag = fold_flag(spec, description, &[]);
+            assert_eq!(flag.value_name.as_deref(), Some(spec), "{spec}");
+            assert!(flag.choices.is_empty(), "{spec}");
+        }
+    }
+
+    #[test]
+    fn nouns_without_input_prose_remain_literal_choices() {
+        for (spec, description) in [
+            (
+                "name|alignment",
+                "Sort sections by name or maximum alignment",
+            ),
+            ("none|id|nfc|nfkc", "Select normalization"),
+            ("y|n|ay", "Activate volumes"),
+            ("[none|zlib|zstd]", "Compress debug sections"),
+            ("file|directory", "Choose one of file or directory"),
+        ] {
+            let flag = fold_flag(spec, description, &[]);
+            assert!(flag.value_name.is_none(), "{spec}");
+            assert!(!flag.choices.is_empty(), "{spec}");
+        }
+    }
+
+    #[test]
+    fn explicit_choices_override_input_prose() {
+        let flag = fold_flag(
+            "path|url",
+            "Select the given path or URL type",
+            &["path", "url"],
+        );
+        assert!(flag.value_name.is_none());
+        assert_eq!(flag.choices.len(), 2);
+    }
 
     #[test]
     fn words_joined_by_bars_are_alternatives() {
