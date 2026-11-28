@@ -138,13 +138,18 @@ pub(crate) fn names_match(root: &CommandNode, item: &NodeRef, query: &str) -> bo
     matched_names(root, item, query).is_some()
 }
 
-/// The spelling (or command name) the query matched best on a hit: the one
-/// a suggestion completes.
+/// The best spelling for a jump target, including a wide-only hit.
+/// Prefer matched names, then the first word's tier, then document order.
 pub(crate) fn best_name(root: &CommandNode, item: &NodeRef, query: &str) -> Option<String> {
-    matched_names(root, item, query)?
+    if let Some(names) = matched_names(root, item, query) {
+        return names.into_iter().next().map(|(_, name)| name);
+    }
+    let first = query.split_whitespace().next()?;
+    names_of(root, item, &mut KeyIndex::default())
         .into_iter()
-        .next()
-        .map(|(_, name)| name)
+        .min_by_key(|name| {
+            name_tier(name, first).map_or((true, Tier::Inside), |tier| (false, tier))
+        })
 }
 
 fn item_rank(

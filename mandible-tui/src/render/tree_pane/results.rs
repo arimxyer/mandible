@@ -80,19 +80,27 @@ pub(super) fn visible_lines(
             let used = path_slot + display_width(&name);
             let column = summary_column.max(used + 2);
             if fit::has_room(width.saturating_sub(column)) {
-                let summary =
+                let context =
                     mandible_core::resolve(&app.root, &row.path).and_then(|node| match row.kind {
-                        RowKind::Command => node.summary.as_ref(),
+                        RowKind::Command => {
+                            mandible_search::command_match_tag(node, &app.search_query)
+                                .or_else(|| node.summary.as_ref().map(|s| s.single_line()))
+                        }
                         RowKind::Item(id) => {
-                            crate::render::entity_at(node, id).and_then(|e| e.description.as_ref())
+                            crate::render::entity_at(node, id).and_then(|entity| {
+                                mandible_search::entity_match_tag(entity, &app.search_query)
+                                    .or_else(|| {
+                                        entity.description.as_ref().map(|s| s.single_line())
+                                    })
+                            })
                         }
                         RowKind::Heading(_) => None,
                     });
-                if let Some(summary) = summary {
+                if let Some(context) = context {
                     spans.push(Span::styled(" ".repeat(column.saturating_sub(used)), muted));
                     spans.push(Span::styled(
                         truncate_to_width_marker(
-                            &summary.single_line(),
+                            &defensive_single_line(&context),
                             width.saturating_sub(column),
                             app.glyphs.ellipsis,
                         ),
@@ -107,4 +115,66 @@ pub(super) fn visible_lines(
             line
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mandible_core::{Choice, CommandNode, Entity, Provenance, Text};
+    use ratatui::{backend::TestBackend, widgets::Paragraph, Terminal};
+
+    fn render_result(root: CommandNode, query: &str, width: u16) -> String {
+        let mut app = App::new("tool".into(), root);
+        app.focus_search();
+        app.cycle_search_mode();
+        for c in query.chars() {
+            app.search_input_char(c);
+        }
+        app.flush_search_index();
+        app.ensure_rows_fresh();
+        let lines = visible_lines(&app, app.rows(), (0, app.rows().len()), width as usize);
+        let mut terminal = Terminal::new(TestBackend::new(width, 4)).unwrap();
+        terminal
+            .draw(|f| f.render_widget(Paragraph::new(lines.clone()), f.area()))
+            .unwrap();
+        terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .map(|c| c.symbol())
+            .collect()
+    }
+
+    #[test]
+    fn metadata_only_results_explain_the_matching_field_with_names_first() {
+        for (query, tag) in [
+            ("TOOL_OUTPUT", "env TOOL_OUTPUT"),
+            ("10", "default 10"),
+            ("zstd", "choice zstd"),
+        ] {
+            let mut root = CommandNode::new("tool", Provenance::default());
+            let mut item = Entity::flag_long("output", Provenance::default());
+            item.description = Some(Text::sanitize("Write data"));
+            item.env_var = Some("TOOL_OUTPUT".into());
+            item.default = Some(Text::sanitize("10"));
+            item.choices.push(Choice {
+                name: "zstd".into(),
+                description: None,
+            });
+            root.entities.push(item);
+            let text = render_result(root.clone(), query, 80);
+            assert!(text.contains(tag), "missing {tag}: {text}");
+            assert!(render_result(root, query, 8).contains("--output"));
+        }
+    }
+
+    #[test]
+    fn command_description_results_explain_the_match() {
+        let mut root = CommandNode::new("tool", Provenance::default());
+        root.summary = Some(Text::sanitize("A command"));
+        root.description = Some(Text::sanitize("Compress archives"));
+        let text = render_result(root, "archives", 80);
+        assert!(text.contains("in description"), "{text}");
+    }
 }
