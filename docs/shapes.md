@@ -5937,16 +5937,20 @@ entry's `tools` field and nothing else. It does not get a new entry.
   on `readelf` and misses all three defect fixtures.
   Combining a type noun with input prose matches four rows across three
   tools, with zero literal-choice false positives in these captures.
-  The full-PATH comparison (2026-11-27) covers 4979 command names per run.
-  `xtask sweep-diff` reports zero flag, subcommand and positional losses,
-  and zero count gains. It joins 4888 names, drops 91 truncated names and
-  excludes 123 near the timeout cap. All 4979 raw fingerprints show exactly
-  five corrected choice lists: `claude`, `pkg-config`, `pkgconf`,
-  `i686-pc-linux-gnu-pkg-config` and `x86_64-pc-linux-gnu-pkg-config`.
-  The four pkg-config names resolve to the same executable. No other choice
-  hash changes, and no choice-bearing entity disappears.
-  Hung `healthd`, `ultrabayd` and `iwpmd` probes required termination.
-  Their semantic fingerprints remain identical between both runs.
+  The full-PATH comparison (2026-11-27) lists 4979 command names per run.
+  `xtask sweep-diff` joins 4888 of them, drops 91 truncated names and
+  excludes 123 near the timeout cap, so it compares 4765. On those it
+  reports zero flag, subcommand and positional losses and zero count gains,
+  and its only choice changes are `pkg-config` and `pkgconf`. The 214
+  dropped or excluded names are a lower bound it does not cover.
+  A separate comparison of the raw scoreboard lines, which keeps truncated
+  and slow names, adds `claude`, `i686-pc-linux-gnu-pkg-config` and
+  `x86_64-pc-linux-gnu-pkg-config`; the four pkg-config names are one
+  executable. `claude` is also proven by `corpus/claude/audit-seed`.
+  The other 17 field-level changes are not caused by the rule: 15 differ
+  between two runs of the same build, and `fsck.jfs`/`jfs_fsck` print a
+  per-minute timestamp. Hung `healthd`, `ultrabayd` and `iwpmd` probes
+  required termination; their fingerprints match between both runs.
 
 ### S-254: a leading `[!]` marks an invertible flag row; heads written long first
 
