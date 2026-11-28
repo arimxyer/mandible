@@ -51,7 +51,10 @@ fn git() -> CommandNode {
 }
 
 fn names(app: &App) -> Vec<String> {
-    app.rows().iter().map(|r| r.name.clone()).collect()
+    app.rows()
+        .iter()
+        .map(|r| r.path.last().unwrap().clone())
+        .collect()
 }
 
 pub(super) fn settle(app: &mut App) {
@@ -75,7 +78,20 @@ fn searched(query: &str) -> App {
 }
 
 pub(super) fn selected_name(app: &App) -> String {
-    app.selected_row().unwrap().name.clone()
+    app.selected_row().unwrap().path.last().unwrap().clone()
+}
+
+pub(super) fn command_page(app: &mut App) {
+    app.accept_result();
+    let flag = (app.selected_flag.clone(), app.selected_flag_row);
+    let path = app.selected_path().unwrap();
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.path == path && row.kind == crate::tree::RowKind::Command)
+        .unwrap();
+    app.select_index(at);
+    (app.selected_flag, app.selected_flag_row) = flag;
 }
 
 fn screen(app: &App) -> String {
@@ -354,7 +370,7 @@ fn no_match_shows_a_notice_and_the_hidden_cursor_does_not_move() {
     let row = app.selected;
     let text = screen(&app);
     assert!(text.contains("No matches for \"rex\""), "{text}");
-    assert!(text.contains("commands (0)"), "{text}");
+    assert!(text.contains("results (0)"), "{text}");
     app.move_down();
     assert_eq!(app.selected, row, "the hidden cursor does not move");
     app.search_backspace();
@@ -402,15 +418,18 @@ fn a_rebuilt_index_keeps_the_filtered_rows() {
 }
 
 #[test]
-fn enter_jumps_to_the_first_match_and_focuses_the_list() {
+fn enter_keeps_the_chosen_result_and_focuses_the_list() {
     let mut app = searched("re");
     app.move_down();
     let moved = selected_name(&app);
     app.accept_search();
     assert_eq!(app.focus, Focus::Tree);
     assert_eq!(app.active_filter(), Some("re"));
-    assert_ne!(selected_name(&app), moved, "back on the first match");
-    assert!(selected_name(&app).starts_with("re"));
+    assert_eq!(
+        selected_name(&app),
+        moved,
+        "keep the result chosen with arrows"
+    );
 }
 
 #[test]
@@ -432,19 +451,22 @@ fn esc_while_typing_cancels_and_returns_the_cursor() {
 }
 
 #[test]
-fn esc_in_the_filtered_list_clears_and_keeps_the_row() {
+fn esc_in_the_result_list_restores_the_saved_tree_cursor() {
     let mut app = searched("rebase");
     app.accept_search();
-    let here = app.selected_path();
-    assert_eq!(here.as_ref().map(|p| p.len()), Some(2));
+    let before = Some(vec!["git".to_string()]);
     app.clear_filter();
     assert!(app.active_filter().is_none());
-    assert_eq!(app.selected_path(), here, "the cursor stays on its row");
+    assert_eq!(
+        app.selected_path(),
+        before,
+        "cancel restores the saved cursor"
+    );
     assert_eq!(app.focus, Focus::Tree);
 }
 
 #[test]
-fn esc_in_the_filtered_list_opens_a_collapsed_parent_to_keep_the_row() {
+fn enter_on_a_result_opens_its_collapsed_parent() {
     let mut root = cmd("tool");
     let mut group = cmd("group");
     group.subcommands = vec![cmd("deep")];
@@ -454,7 +476,7 @@ fn esc_in_the_filtered_list_opens_a_collapsed_parent_to_keep_the_row() {
     type_query(&mut app, "deep");
     app.accept_search();
     assert_eq!(selected_name(&app), "deep");
-    app.clear_filter();
+    app.accept_result();
     assert_eq!(selected_name(&app), "deep");
 }
 
@@ -479,6 +501,7 @@ fn esc_in_a_reopened_box_cancels_to_the_row_it_was_on() {
     let mut app = searched("re");
     app.accept_search();
     app.move_down();
+    app.accept_result();
     let before = app.selected_path();
     app.focus_search();
     app.search_input_char('s');

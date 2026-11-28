@@ -27,6 +27,7 @@ fn searched(sort: DetailSort) -> App {
     app.focus_search();
     type_query(&mut app, "a-");
     app.accept_search();
+    super::search_tests::command_page(&mut app);
     draw(&app);
     app
 }

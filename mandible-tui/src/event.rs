@@ -135,6 +135,7 @@ fn handle_tree_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
         KeyCode::PageUp => app.tree_page_up(),
         KeyCode::Home => app.tree_home(),
         KeyCode::End => app.tree_end(),
+        KeyCode::Enter if app.showing_results() => app.accept_result(),
         // `--print-selection` only: Enter accepts the selection and quits.
         // Bound here rather than in `handle_key` so accepting is a property
         // of *browse* focus: while the search box has focus Enter keeps its
@@ -491,10 +492,15 @@ mod tests {
             "and keeps the filter it committed"
         );
 
+        assert_eq!(handle_key(&mut a, key(KeyCode::Enter)), None);
+        assert!(
+            !a.showing_results(),
+            "the first list Enter reveals the tree row"
+        );
         assert_eq!(
             handle_key(&mut a, key(KeyCode::Enter)),
             Some(Effect::PrintSelection("git commit --amend".to_string())),
-            "Enter from browse focus accepts, flag and all"
+            "the next Enter prints the tree selection"
         );
     }
 
@@ -737,7 +743,7 @@ mod tests {
         a.search_query = "x".to_string();
         handle_key(&mut a, key(KeyCode::Esc));
         assert_eq!(a.clamped_detail_hscroll(), 0, "then column 0");
-        assert_eq!(a.active_filter(), Some("x"), "and the filter stays");
+        assert_eq!(a.search_query, "x", "and the keyword stays");
 
         handle_key(&mut a, key(KeyCode::Esc));
         assert!(a.active_filter().is_none(), "then the filter clears");

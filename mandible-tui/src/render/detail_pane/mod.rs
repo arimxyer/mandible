@@ -47,7 +47,7 @@ pub(crate) use page_order::page_positions;
 pub use page_text::page_text;
 pub(crate) use reflow::ReflowAnchor;
 use reflow::*;
-pub(crate) use row_target::{entity_at, first_row_with_key, item_name, item_sections};
+pub(crate) use row_target::{entity_at, item_name, item_sections};
 use search_marks::*;
 use section_plan::*;
 use sort_hold::*;

@@ -35,17 +35,6 @@ impl HitMarks {
         }
         marks
     }
-
-    /// Whether a row is shown because it matched, not only to keep the
-    /// tree's shape.
-    pub(crate) fn is_hit(&self, path: &[String]) -> bool {
-        self.commands.contains(path) || self.entities.contains_key(path)
-    }
-
-    /// How many entities of the command at `path` matched.
-    pub(crate) fn entity_count(&self, path: &[String]) -> usize {
-        self.entities.get(path).map_or(0, Vec::len)
-    }
 }
 
 /// One matching entity row on the selected command's page, as the last
@@ -91,7 +80,7 @@ impl App {
     /// command's page, wrapping at the ends. Nothing happens without a
     /// search or without a match.
     pub fn step_match(&mut self, forward: bool) {
-        if self.no_match || self.active_filter().is_none() {
+        if self.no_match || self.hit_marks.query.is_empty() || self.selected_entity().is_some() {
             return;
         }
         let (path, rows) = self.page_matches.borrow().clone();

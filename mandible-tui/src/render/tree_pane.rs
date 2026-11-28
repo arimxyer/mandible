@@ -16,6 +16,8 @@
 //! so the returned positions need no offset bookkeeping against the full
 //! search haystack.
 
+mod results;
+
 use crate::app::{App, Focus};
 use crate::fit;
 use crate::glyphs::Glyphs;
@@ -58,9 +60,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         ),
         None => format!(" commands ({count}) "),
     };
+    let title = if app.showing_results() {
+        format!(" results ({count}) ")
+    } else {
+        title
+    };
     let budget = usize::from(area.width.saturating_sub(2));
     let tail = crate::sort::tree_indicator(app.sorts.tree, app.glyphs)
         .map(|tag| format!(" {} {tag} ", app.glyphs.dot))
+        .filter(|_| !app.showing_results())
         .filter(|tail| display_width(title.trim_end()) + display_width(tail) <= budget);
     let title = match tail {
         Some(tail) => Line::from(vec![
@@ -122,27 +130,11 @@ fn visible_lines(
     window: (usize, usize),
     inner_width: usize,
 ) -> Vec<Line<'static>> {
-    let marks = app.hit_marks();
-    let searching = app.active_filter().is_some();
-    // The count column is reserved while any row has a count, and only
-    // while a summary would still have ROOM beside it (§9.4): a pane that
-    // cannot give both drops the counts first.
-    let has_counts = searching && rows.iter().any(|r| marks.entity_count(&r.path) > 0);
-    let full_column = summary_column(rows, inner_width);
-    let show_counts =
-        has_counts && fit::has_room(inner_width.saturating_sub(full_column + COUNT_RESERVE));
-    let text_width = if show_counts {
-        inner_width - COUNT_RESERVE
-    } else {
-        inner_width
-    };
-
-    // Computed once, over *all* rows — see the module doc for why.
-    let summary_column = summary_column(rows, text_width);
-    // The column shows only while it leaves a summary room to read in.
-    let hide_summaries = !fit::has_room(text_width.saturating_sub(summary_column));
-
-    let query = app.active_filter();
+    if app.showing_results() {
+        return results::visible_lines(app, rows, window, inner_width);
+    }
+    let column = summary_column(rows, inner_width);
+    let hide_summaries = !fit::has_room(inner_width.saturating_sub(column));
 
     rows.iter()
         .enumerate()
@@ -150,47 +142,22 @@ fn visible_lines(
         .take(window.1)
         .map(|(i, row)| {
             let selected = i == app.selected;
-            // Only a row that matched by its own name underlines letters;
-            // rows kept for the tree's shape stay plain.
-            let name_query = query.filter(|_| marks.commands.contains(&row.path));
             let mut line = build_row_line(
                 row,
-                text_width,
+                inner_width,
                 hide_summaries,
                 selected,
-                summary_column,
+                column,
                 app.palette,
-                name_query,
+                None,
                 app.glyphs,
             );
-            if searching && !selected && marks.is_hit(&row.path) {
-                embolden(&mut line);
-            }
-            if show_counts {
-                let count = marks.entity_count(&row.path);
-                append_count(&mut line, inner_width, count, (selected, app.palette));
-            }
             if selected {
                 fill_bar(&mut line, inner_width, app.palette);
             }
             line
         })
         .collect()
-}
-
-/// Columns reserved for the counts: the column, the gap before it and the
-/// margin after it.
-const COUNT_RESERVE: usize =
-    fit::MATCH_COUNT_WIDTH + fit::MATCH_COUNT_GAP + fit::MATCH_COUNT_MARGIN;
-
-/// `  1 found`, ` 14 found`, `99+ found`: always `MATCH_COUNT_WIDTH` wide.
-fn count_text(count: usize) -> String {
-    let number = if count >= 100 {
-        "99+".to_string()
-    } else {
-        format!("{count:>3}")
-    };
-    format!("{number} found")
 }
 
 /// Pad a selected row with the bar's own style out to the pane's edge.
@@ -200,39 +167,6 @@ fn fill_bar(line: &mut Line<'static>, width: usize, palette: style::Palette) {
         line.spans
             .push(Span::styled(" ".repeat(pad), style::bar_text(palette)));
     }
-}
-
-/// Add bold to every span of `line`.
-fn embolden(line: &mut Line<'_>) {
-    for span in &mut line.spans {
-        span.style = span.style.add_modifier(ratatui::style::Modifier::BOLD);
-    }
-}
-
-/// Right-align the count of matching entities, one column in from the
-/// pane's edge. A row without one gets no text there; a selected row's
-/// count sits on the bar.
-fn append_count(
-    line: &mut Line<'static>,
-    width: usize,
-    count: usize,
-    (selected, palette): (bool, style::Palette),
-) {
-    if count == 0 {
-        return;
-    }
-    let style = if selected {
-        style::bar_text(palette)
-    } else {
-        style::muted(palette)
-    };
-    let right = fit::MATCH_COUNT_WIDTH + fit::MATCH_COUNT_MARGIN;
-    let pad = width.saturating_sub(right + line.width());
-    line.spans.push(Span::styled(
-        " ".repeat(pad),
-        if selected { style } else { Style::default() },
-    ));
-    line.spans.push(Span::styled(count_text(count), style));
 }
 
 fn glyphs_cut(app: &App) -> &'static str {

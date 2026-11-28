@@ -8,6 +8,7 @@ impl App {
     /// commands pane switches between the tool's order and A to Z.
     pub fn sort_focused(&mut self) {
         match self.focus {
+            Focus::Tree if self.showing_results() => self.sort_results(),
             Focus::Tree => self.sort_tree(),
             Focus::Detail => self.sort_detail(),
             Focus::Search => {}

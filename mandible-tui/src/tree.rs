@@ -1,10 +1,4 @@
-//! Flattening a [`CommandNode`] tree into a linear list of visible rows for
-//! the tree pane, honoring expand/collapse state and an optional filter.
-//!
-//! Per spec §9, this list is meant to be built once per *structural* change
-//! (expand/collapse, search change, lazy fill) and reused across pure
-//! navigation (↑/↓) — see [`crate::app::App::ensure_rows_fresh`], which only
-//! rebuilds when a dirty flag is set.
+//! Visible command, section, and item rows, cached between structural changes.
 
 use crate::probes::Probes;
 use mandible_core::CommandNode;
@@ -69,21 +63,9 @@ pub struct TreeRow {
 }
 
 /// Flatten `root` into visible rows.
-///
-/// `expanded` holds the paths the user has explicitly opened.
-/// `matching_paths`, when `Some`, restricts the tree to nodes whose path is
-/// in the set, plus their ancestor chain, which is force-shown-open
-/// regardless of `expanded` (spec §10: "matching a node force-expands its
-/// ancestor chain"). This function itself does no text matching — the
-/// caller (`App`, backed by `mandible-search`'s index) decides what
-/// matches and hands over the resulting set of command paths; a
-/// [`mandible_core::NodeRef::Flag`] match is represented here by its *parent
-/// command's* path, since flags aren't tree rows (spec §2: "Flags are not
-/// tree rows").
 pub fn flatten(
     root: &CommandNode,
     expanded: &HashSet<Vec<String>>,
-    matching_paths: Option<&HashSet<Vec<String>>>,
     pending: &Probes,
     sorted: bool,
     headings: &HeadingState,
@@ -98,12 +80,7 @@ pub fn flatten(
         headings,
         detail_sort,
     };
-    match matching_paths {
-        Some(matches) if !matches.is_empty() => {
-            push_filtered(root, root_path, 0, (&ctx, matches), &mut out);
-        }
-        _ => push_plain(root, root_path, 0, &ctx, &mut out),
-    }
+    push_plain(root, root_path, 0, &ctx, &mut out);
     out
 }
 
@@ -168,48 +145,6 @@ fn push_plain(
     }
 }
 
-/// Returns true if `node` or any descendant was included (i.e. matched or
-/// is an ancestor of a match), in which case rows for it were appended to
-/// `out`.
-fn push_filtered(
-    node: &CommandNode,
-    path: Vec<String>,
-    depth: usize,
-    (ctx, matches): (&Ctx, &HashSet<Vec<String>>),
-    out: &mut Vec<TreeRow>,
-) -> bool {
-    let self_match = matches.contains(&path);
-
-    let mut child_rows = Vec::new();
-    let mut any_child_match = false;
-    for child in children_in_order(node, ctx.sorted) {
-        let mut child_path = path.clone();
-        child_path.push(child.name.clone());
-        if push_filtered(
-            child,
-            child_path,
-            depth + 1,
-            (ctx, matches),
-            &mut child_rows,
-        ) {
-            any_child_match = true;
-        }
-    }
-
-    if !self_match && !any_child_match {
-        return false;
-    }
-
-    let user_expanded = ctx.expanded.contains(&path);
-    let effective_expanded = user_expanded || any_child_match;
-    let is_pending = ctx.pending.in_flight(&path);
-    out.push(make_row(node, path, depth, effective_expanded, is_pending));
-    if effective_expanded {
-        out.extend(child_rows);
-    }
-    true
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,21 +171,12 @@ mod tests {
         )
     }
 
-    fn path(segments: &[&str]) -> Vec<String> {
-        segments.iter().map(|s| s.to_string()).collect()
-    }
-
-    fn matches(paths: &[&[&str]]) -> HashSet<Vec<String>> {
-        paths.iter().map(|p| path(p)).collect()
-    }
-
     #[test]
     fn root_collapsed_shows_only_root() {
         let root = tree();
         let rows = flatten(
             &root,
             &HashSet::new(),
-            None,
             &Probes::new(0),
             false,
             &HeadingState::new(),
@@ -270,7 +196,6 @@ mod tests {
         let rows = flatten(
             &root,
             &expanded,
-            None,
             &Probes::new(0),
             false,
             &HeadingState::new(),
@@ -292,7 +217,6 @@ mod tests {
         let rows = flatten(
             &root,
             &expanded,
-            None,
             &Probes::new(0),
             false,
             &HeadingState::new(),
@@ -302,88 +226,5 @@ mod tests {
         assert_eq!(rows.len(), 5);
         assert_eq!(rows[3].name, "--onto-helper");
         assert_eq!(rows[3].depth, 2);
-    }
-
-    #[test]
-    fn filter_force_expands_ancestor_chain_to_a_match() {
-        let root = tree();
-        // Nothing manually expanded, but a match on --onto-helper should
-        // reveal git -> rebase -> --onto-helper.
-        let m = matches(&[&["git", "rebase", "--onto-helper"]]);
-        let rows = flatten(
-            &root,
-            &HashSet::new(),
-            Some(&m),
-            &Probes::new(0),
-            false,
-            &HeadingState::new(),
-            crate::sort::DetailSort::Printed,
-        );
-        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(names, vec!["git", "rebase", "--onto-helper"]);
-    }
-
-    #[test]
-    fn filter_shows_only_the_matched_node_when_it_has_no_matching_descendants() {
-        let root = tree();
-        // A match on "rebase" itself (e.g. its summary matched, or a flag
-        // of its matched and got mapped to its parent path) should show
-        // just git -> rebase, not its children.
-        let m = matches(&[&["git", "rebase"]]);
-        let rows = flatten(
-            &root,
-            &HashSet::new(),
-            Some(&m),
-            &Probes::new(0),
-            false,
-            &HeadingState::new(),
-            crate::sort::DetailSort::Printed,
-        );
-        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(names, vec!["git", "rebase"]);
-    }
-
-    #[test]
-    fn filter_hides_non_matching_siblings() {
-        let root = tree();
-        let m = matches(&[&["git", "stash"]]);
-        let rows = flatten(
-            &root,
-            &HashSet::new(),
-            Some(&m),
-            &Probes::new(0),
-            false,
-            &HeadingState::new(),
-            crate::sort::DetailSort::Printed,
-        );
-        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(names, vec!["git", "stash"]);
-    }
-
-    #[test]
-    fn empty_matches_behaves_like_no_filter() {
-        let root = tree();
-        let mut expanded = HashSet::new();
-        expanded.insert(vec!["git".to_string()]);
-        let empty = HashSet::new();
-        let with_empty = flatten(
-            &root,
-            &expanded,
-            Some(&empty),
-            &Probes::new(0),
-            false,
-            &HeadingState::new(),
-            crate::sort::DetailSort::Printed,
-        );
-        let without = flatten(
-            &root,
-            &expanded,
-            None,
-            &Probes::new(0),
-            false,
-            &HeadingState::new(),
-            crate::sort::DetailSort::Printed,
-        );
-        assert_eq!(with_empty, without);
     }
 }

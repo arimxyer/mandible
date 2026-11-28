@@ -49,7 +49,7 @@ fn long(name: &str) -> Option<FlagKey> {
 fn a_name_that_contains_the_query_matches_in_both_modes() {
     for wide in [false, true] {
         let app = search(tool(), wide, "size");
-        assert!(shown(&app).contains(&"build".to_string()), "{wide}");
+        assert!(shown(&app).contains(&"--blocksize".to_string()), "{wide}");
         assert!(!shown(&app).contains(&"other".to_string()), "{wide}");
         assert_eq!(app.selected_flag, long("blocksize"), "{wide}");
         let app = search(tool(), wide, "root");
@@ -125,11 +125,11 @@ fn the_first_jump_goes_exact_then_prefix_then_word_then_inside() {
 }
 
 #[test]
-fn the_tiers_never_hide_or_reorder_the_tree() {
+fn the_result_list_uses_rank_order_without_context_rows() {
     let mut root = cmd("tool");
     root.subcommands = vec![cmd("blocksize"), cmd("size"), cmd("disk-size")];
     let app = search(root, false, "size");
-    assert_eq!(shown(&app), ["tool", "blocksize", "size", "disk-size"]);
+    assert_eq!(shown(&app), ["size", "disk-size", "blocksize"]);
     assert_eq!(selected_name(&app), "size");
 }
 
@@ -218,6 +218,14 @@ fn squash_tool() -> CommandNode {
 fn page_of(query: &str) -> Buffer {
     let mut app = search(squash_tool(), false, query);
     app.accept_search();
+    app.accept_result();
+    let path = app.selected_path().unwrap();
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.path == path && row.kind == crate::tree::RowKind::Command)
+        .unwrap();
+    app.select_index(at);
     draw(&app, 120, 30)
 }
 

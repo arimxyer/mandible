@@ -285,15 +285,33 @@ fn push_entity(entries: &mut Vec<Entry>, entity: &Entity, path: &[String]) {
     let Some(key) = entity.key() else {
         return; // an entity with no addressable spelling can't be indexed
     };
-    // Search on the forms the user would actually type: a single-dash long
-    // option (`-help`) is never `--help`, a dashless spelling (a modifier
-    // letter, an env var name) has no dashes, and a `--[no-]x` spelling is
-    // findable as both `--x` and `--no-x`, never as the documentation
-    // notation `[no-]`.
+    entries.push(Entry {
+        node_ref: NodeRef::Flag {
+            path: path.to_vec(),
+            key,
+        },
+        primary_name: entity.primary_name().to_string(),
+        haystack: entity_haystack(entity, true),
+    });
+}
+
+/// Whether this exact documented row matches a query in the selected mode.
+pub fn entity_matches(entity: &Entity, query: &str, wide: bool) -> bool {
+    let text = entity_haystack(entity, wide);
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .all(|word| text.contains(word))
+}
+
+fn entity_haystack(entity: &Entity, wide: bool) -> String {
     let mut haystack = String::new();
     for form in entity_forms(entity) {
         haystack.push_str(&form);
         haystack.push(' ');
+    }
+    if !wide {
+        return haystack.to_lowercase();
     }
     if let Some(v) = &entity.value_name {
         haystack.push_str(v);
@@ -311,14 +329,7 @@ fn push_entity(entries: &mut Vec<Entry>, entity: &Entity, path: &[String]) {
     if let Some(d) = &entity.description {
         haystack.push_str(d.as_str());
     }
-    entries.push(Entry {
-        node_ref: NodeRef::Flag {
-            path: path.to_vec(),
-            key,
-        },
-        primary_name: entity.primary_name().to_string(),
-        haystack: haystack.to_lowercase(),
-    });
+    haystack.to_lowercase()
 }
 
 #[cfg(test)]

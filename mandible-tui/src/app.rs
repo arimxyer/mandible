@@ -146,9 +146,12 @@ pub struct App {
     /// The search keyword: what is typed while the box has focus, and the
     /// filter in effect once `Enter` has moved focus to the list.
     pub search_query: String,
-    /// The row the cursor was on when `/` opened the box, so `Esc` while
-    /// typing can put it back.
-    pre_search_path: Option<Vec<String>>,
+    /// The tree row and viewport saved when search opens.
+    pre_search_target: Option<selection::RowTarget>,
+    pre_search_view: (usize, Option<usize>),
+    results_active: bool,
+    pub(crate) results_tree_order: bool,
+    pub(crate) result_columns: (usize, usize),
     /// True while the active filter has a finished match with no result:
     /// the tree pane shows a notice and `rows` is left as it was.
     no_match: bool,
@@ -453,7 +456,11 @@ impl App {
             dirty: true,
             selected: 0,
             search_query: String::new(),
-            pre_search_path: None,
+            pre_search_target: None,
+            pre_search_view: (0, None),
+            results_active: false,
+            results_tree_order: false,
+            result_columns: (0, 0),
             no_match: false,
             ghost: None,
             focus: Focus::Tree,
@@ -513,7 +520,7 @@ impl App {
     /// which characters within a row's name matched, for underlining
     /// (spec §9.2).
     pub fn active_filter(&self) -> Option<&str> {
-        (!self.search_query.is_empty()).then_some(self.search_query.as_str())
+        (self.results_active && !self.search_query.is_empty()).then_some(self.search_query.as_str())
     }
 
     /// True when the active filter finished matching and nothing matched.
@@ -532,12 +539,7 @@ impl App {
             return;
         }
         let target = self.selected_target();
-        // `compute_matching_paths` below reads the index, and key handlers
-        // call this method directly rather than going through the event
-        // loop, so give the same throttle a chance to run here instead of
-        // relying on `tick_search` having been the most recent caller. With
-        // a query active the throttle is a no-op and the rows below are
-        // computed against a fully current index.
+        // Active queries read a current index, including background fills.
         self.sync_search_index(Instant::now());
         let hits = match self.search_hits() {
             SearchHits::NoMatch => {
@@ -549,31 +551,21 @@ impl App {
             SearchHits::Off => None,
             SearchHits::Found(list) => Some(list),
         };
-        let marks = match (&hits, self.active_filter()) {
-            (Some(list), Some(query)) => HitMarks::from_hits(list, query),
-            _ => HitMarks::default(),
-        };
+        if let (Some(list), Some(query)) = (&hits, self.active_filter()) {
+            self.set_hit_marks(HitMarks::from_hits(list, query));
+        } else if self.search_query.is_empty() {
+            self.set_hit_marks(HitMarks::default());
+        }
         self.set_completion(hits.as_deref().and_then(<[NodeRef]>::first));
-        self.set_hit_marks(marks);
         self.no_match = false;
-        let matching_paths = hits
-            .as_ref()
-            .map(|list| list.iter().map(|hit| hit_path(hit).clone()).collect());
-        self.rows = flatten(
-            &self.root,
-            &self.expanded,
-            matching_paths.as_ref(),
-            &self.probes,
-            self.sorts.tree,
-            &self.headings,
-            self.sorts.detail,
-        );
+        self.rows = match &hits {
+            Some(list) => self.result_rows(list),
+            None => self.tree_rows(),
+        };
         if self.selected >= self.rows.len() {
             self.selected = self.rows.len().saturating_sub(1);
         }
-        if hits.is_none() {
-            self.restore_target(target);
-        }
+        self.restore_target(target);
         self.jump_to_first_match(hits.as_deref());
         self.dirty = false;
         // Filtering/expanding can move the selection under the viewport
@@ -581,80 +573,15 @@ impl App {
         self.follow_selection();
     }
 
-    /// Spec §10: the cursor goes to the first row of the result list the
-    /// tree shows. The list's first hit stands in for "the selected
-    /// result": a command hit selects its row, an entity hit selects its
-    /// parent command's row and remembers which entity the detail pane
-    /// scrolls to. Runs when the query or the first hit changes, and again
-    /// whenever `Enter` clears `flag_target_source`.
-    fn jump_to_first_match(&mut self, hits: Option<&[NodeRef]>) {
-        let top = self.active_filter().and_then(|query| {
-            let first = hits?.first()?.clone();
-            Some((query.to_string(), first))
-        });
-        if top == self.flag_target_source {
-            return;
-        }
-        if self.keep_jump {
-            self.flag_target_source = top;
-            return;
-        }
-        self.selected_flag = None;
-        self.selected_flag_row = None;
-        self.flag_target_source = top.clone();
-        let Some((_, hit)) = top else {
-            return;
-        };
-        if let Some(idx) = self.rows.iter().position(|r| r.path == *hit_path(&hit)) {
-            self.selected = idx;
-        }
-        match hit {
-            NodeRef::Flag { path, key } => {
-                self.detail_hscroll = 0;
-                self.selected_flag_row = resolve(&self.root, &path)
-                    .and_then(|node| crate::render::first_row_with_key(node, &key));
-                self.selected_flag = Some(key);
-            }
-            NodeRef::Command(_) => self.reset_detail_scroll(),
-        }
-    }
-
-    /// A finished match with no result. While typing, the cursor and the
-    /// detail page go back to the row from before `/` (the rows are rebuilt
-    /// unfiltered behind the notice so that row exists); a later keystroke
-    /// that matches jumps again.
+    /// A query without hits keeps the saved tree cursor behind its notice.
     fn show_no_match(&mut self) {
+        let was = self.selected_target();
+        self.rows = self.tree_rows();
+        self.restore_target(self.pre_search_target.clone());
+        self.settle_selection(was);
         self.no_match = true;
         self.dirty = false;
-        let Some(path) = self.pre_search_path.clone() else {
-            return;
-        };
-        let was = self.selected_target();
-        let build = |app: &App| {
-            flatten(
-                &app.root,
-                &app.expanded,
-                None,
-                &app.probes,
-                app.sorts.tree,
-                &app.headings,
-                app.sorts.detail,
-            )
-        };
-        self.rows = build(self);
-        if !self.rows.iter().any(|r| r.path == path) && resolve(&self.root, &path).is_some() {
-            for depth in 1..path.len() {
-                self.expanded.insert(path[..depth].to_vec());
-            }
-            self.rows = build(self);
-        }
-        if let Some(idx) = self.rows.iter().position(|r| r.path == path) {
-            self.selected = idx;
-        }
-        self.selected = self.selected.min(self.rows.len().saturating_sub(1));
         self.flag_target_source = None;
-        self.settle_selection(was);
-        self.selected_flag = None;
     }
 
     /// The active filter's result list, ranked, or why there is none.
@@ -669,7 +596,7 @@ impl App {
         if filter.trim().is_empty() {
             return SearchHits::Off;
         }
-        let list = match self.search_mode {
+        let mut list = match self.search_mode {
             SearchMode::Name => {
                 rank_by_name(&self.root, self.search_index.results(), filter, self.sorts)
             }
@@ -680,6 +607,9 @@ impl App {
                 self.sorts,
             ),
         };
+        if self.results_tree_order {
+            self.order_results_by_tree(&mut list);
+        }
         if list.is_empty() {
             SearchHits::NoMatch
         } else {
@@ -938,7 +868,7 @@ impl App {
     /// "never probed this node" case for a Tier-B-only tool.
     pub fn expand_selected(&mut self) -> Option<Vec<String>> {
         self.ensure_rows_fresh();
-        if self.no_match {
+        if self.no_match || self.showing_results() {
             return None;
         }
         let row = self.rows.get(self.selected)?;
@@ -1124,7 +1054,7 @@ impl App {
     /// selection to its parent.
     pub fn collapse_or_jump_to_parent(&mut self) {
         self.ensure_rows_fresh();
-        if self.no_match {
+        if self.no_match || self.showing_results() {
             return;
         }
         if self.navigate_item_parent() {
@@ -1199,104 +1129,6 @@ impl App {
         self.mark_dirty();
     }
 
-    /// `/`: open the search box. Typing and the filtered list are the two
-    /// search states: the box opens on the keyword already in effect, and
-    /// the row the cursor is on is remembered for `Esc`.
-    pub fn focus_search(&mut self) {
-        self.pre_search_path = self.selected_path();
-        self.focus = Focus::Search;
-    }
-
-    /// A character typed into the search box.
-    pub fn search_input_char(&mut self, c: char) {
-        self.search_query.push(c);
-        self.search_index.set_query(&self.search_query);
-        self.mark_dirty();
-    }
-
-    /// Backspace in the search box. Emptying the box leaves no filter, so
-    /// the cursor goes back to the row it was on before `/`.
-    pub fn search_backspace(&mut self) {
-        self.search_query.pop();
-        self.search_index.set_query(&self.search_query);
-        self.mark_dirty();
-        if self.search_query.is_empty() {
-            self.drop_filter();
-            self.restore_cursor(self.pre_search_path.clone());
-        }
-    }
-
-    /// `Enter` in the search box: jump to the first match and hand focus to
-    /// the commands list, keeping the keyword and the filter.
-    pub fn accept_search(&mut self) {
-        self.focus = Focus::Tree;
-        self.pre_search_path = None;
-        if self.active_filter().is_some() {
-            self.flag_target_source = None;
-            self.mark_dirty();
-            self.ensure_rows_fresh();
-        }
-    }
-
-    /// `Esc` in the search box: cancel the search. The keyword and the
-    /// filter are cleared and the cursor returns to the row it was on
-    /// before `/`.
-    pub fn cancel_search(&mut self) {
-        self.search_query.clear();
-        self.search_index.set_query("");
-        self.drop_filter();
-        self.focus = Focus::Tree;
-        let back = self.pre_search_path.take();
-        self.restore_cursor(back);
-    }
-
-    /// `Esc` in the filtered list: clear the keyword and the filter. The
-    /// cursor stays on the row it is on, and the detail pane stays where
-    /// it is.
-    pub fn clear_filter(&mut self) {
-        if self.search_query.is_empty() {
-            return;
-        }
-        let here = self.selected_path();
-        self.search_query.clear();
-        self.search_index.set_query("");
-        self.leave_flag_target();
-        self.drop_filter();
-        self.restore_cursor(here);
-    }
-
-    /// The filter is gone: forget the jump it made and the no-match state.
-    fn drop_filter(&mut self) {
-        self.flag_target_source = None;
-        self.no_match = false;
-        self.mark_dirty();
-    }
-
-    /// Rebuild the unfiltered rows and put the cursor on `path`, opening
-    /// its ancestors when the filter was the only thing showing it. The
-    /// detail pane keeps its place when the node is the one it described.
-    fn restore_cursor(&mut self, path: Option<Vec<String>>) {
-        let was = self.selected_target();
-        self.ensure_rows_fresh();
-        let Some(path) = path else {
-            return;
-        };
-        let mut idx = self.rows.iter().position(|r| r.path == path);
-        if idx.is_none() && resolve(&self.root, &path).is_some() {
-            for depth in 1..path.len() {
-                self.expanded.insert(path[..depth].to_vec());
-            }
-            self.mark_dirty();
-            self.ensure_rows_fresh();
-            idx = self.rows.iter().position(|r| r.path == path);
-        }
-        if let Some(idx) = idx {
-            self.selected = idx;
-        }
-        self.settle_selection(was);
-        self.selected_flag = None;
-    }
-
     /// `Tab`: move focus between tree and detail pane. (Search has its own
     /// entry/exit via `/` and `Esc`.)
     pub fn toggle_focus(&mut self) {
@@ -1322,7 +1154,7 @@ impl App {
     /// longer exists in the new tree leaves the selection clamped to the
     /// nearest valid row instead of pointing past the end.
     pub fn reload(&mut self, root: CommandNode) {
-        let previously_selected = self.selected_path();
+        let previously_selected = self.selected_target();
 
         self.root.replace(root);
         // Fills queued against the old tree are abandoned by the caller,
@@ -1347,9 +1179,7 @@ impl App {
         self.mark_dirty();
         self.ensure_rows_fresh();
 
-        self.selected = previously_selected
-            .and_then(|path| self.rows.iter().position(|row| row.path == path))
-            .unwrap_or_else(|| self.selected.min(self.rows.len().saturating_sub(1)));
+        self.restore_target(previously_selected);
         self.reset_detail_scroll();
     }
 
@@ -1784,6 +1614,9 @@ mod ghost;
 mod hit_marks;
 #[cfg(test)]
 mod item_tests;
+mod results;
+#[cfg(test)]
+mod results_tests;
 mod selection;
 mod settings_keys;
 mod sort_keys;
@@ -2327,15 +2160,7 @@ mod tests {
     }
 
     #[test]
-    fn searching_a_flag_spelling_selects_its_parent_command() {
-        // Spec §10: "Selecting one selects the parent command..." — since
-        // flags aren't tree rows, a flag match must force-expand and
-        // surface its *parent* in the filtered tree.
-        //
-        // In `SearchMode::Wide`, which is where flags are searched. Name
-        // mode deliberately matches command names only: a flag match there
-        // surfaced parents whose own names didn't contain the query, which
-        // is correct and reads as a broken filter.
+    fn searching_a_flag_spelling_selects_its_item_row() {
         let mut root = sample_tree();
         let mut autosquash =
             mandible_core::Entity::flag_long("autosquash", Provenance::single(Source::HelpText));
@@ -2354,28 +2179,21 @@ mod tests {
         app.ensure_rows_fresh();
 
         let names: Vec<&str> = app.rows().iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(
-            names,
-            vec!["git", "rebase"],
-            "flag match should surface its parent command, not the flag itself: {names:?}"
-        );
+        assert_eq!(names, vec!["--autosquash"]);
 
-        // Closing spec §10's open item: the match also selects the parent
-        // row and remembers which flag the detail pane should scroll to.
-        assert_eq!(app.rows()[app.selected].name, "rebase");
+        assert_eq!(
+            app.rows()[app.selected].kind,
+            crate::tree::RowKind::Item((1, 0))
+        );
         assert_eq!(
             app.selected_flag,
             Some(mandible_core::FlagKey::Long("autosquash".to_string()))
         );
     }
 
-    /// Spec §10 extended to dashless kinds: searching a *modifier*'s
-    /// description in wide mode must surface its parent command and
-    /// remember the modifier as the scroll target, exactly as a flag
-    /// match does — the same mechanism, generalized by `FlagKey::Name`
-    /// rather than a per-kind branch.
+    /// Wide search addresses a modifier through the same item-row model.
     #[test]
-    fn searching_a_modifier_description_selects_its_parent_command() {
+    fn searching_a_modifier_description_selects_its_item_row() {
         let mut root = sample_tree();
         let mut d = mandible_core::Entity::modifier('d', Provenance::single(Source::HelpText));
         d.description = Some(mandible_core::Text::sanitize(
@@ -2392,16 +2210,14 @@ mod tests {
         settle_search(&mut app);
         app.ensure_rows_fresh();
 
-        assert_eq!(app.rows()[app.selected].name, "rebase");
+        assert_eq!(app.rows()[app.selected].name, "d");
         assert_eq!(
             app.selected_flag,
             Some(mandible_core::FlagKey::Name("d".to_string()))
         );
     }
 
-    /// Spec §10, name mode: a name that contains the query anywhere
-    /// matches, so `run` surfaces the command that owns `--no-trunc` as
-    /// well as the command named `prune`, and the command comes first.
+    /// A command name and an entity name both match connected text.
     #[test]
     fn name_mode_admits_the_middle_of_a_flag_name() {
         let mut root = sample_tree();
@@ -2424,13 +2240,11 @@ mod tests {
 
         let names: Vec<&str> = app.rows().iter().map(|r| r.name.as_str()).collect();
         assert!(names.contains(&"prune"), "{names:?}");
-        assert!(names.contains(&"rebase"), "{names:?}");
+        assert!(names.contains(&"--no-trunc"), "{names:?}");
         assert_eq!(app.selected_row().unwrap().name, "prune");
     }
 
-    /// The word-prefix half of the same case: `trunc` (a real word of
-    /// `--no-trunc`) does surface the parent command in name mode, and the
-    /// detail pane remembers the flag as the scroll target.
+    /// A word-prefix query selects the documented flag row.
     #[test]
     fn name_mode_admits_a_word_prefix_flag_match() {
         let mut root = sample_tree();
@@ -2449,7 +2263,7 @@ mod tests {
 
         let names: Vec<&str> = app.rows().iter().map(|r| r.name.as_str()).collect();
         assert!(
-            names.contains(&"rebase"),
+            names.contains(&"--no-trunc"),
             "'trunc' should admit '--no-trunc' in name mode: {names:?}"
         );
         assert_eq!(
@@ -2458,10 +2272,7 @@ mod tests {
         );
     }
 
-    /// Name mode also admits a dashless entity by its bare-letter query —
-    /// closing spec §10's "any spelling's bare name" requirement for the
-    /// modifier kind specifically, with a real (non-fallback) tree filter:
-    /// the tree narrows to just `ar`, not every row.
+    /// Bare modifier spellings are independently addressable results.
     #[test]
     fn name_mode_admits_a_bare_modifier_letter_match() {
         let mut root = CommandNode::new("ar", Provenance::single(Source::HelpText));
@@ -2481,32 +2292,15 @@ mod tests {
         settle_search(&mut app);
         app.ensure_rows_fresh();
 
-        // A real filter, not the empty-set fallback to the unfiltered
-        // tree: only "ar" itself is a visible row (its "m" subcommand,
-        // which the query doesn't match, is filtered out).
         let names: Vec<&str> = app.rows().iter().map(|r| r.name.as_str()).collect();
-        assert_eq!(
-            names,
-            vec!["ar"],
-            "expected the tree filtered to just 'ar': {names:?}"
-        );
+        assert_eq!(names, vec!["d"]);
         assert_eq!(
             app.selected_flag,
             Some(mandible_core::FlagKey::Name("d".to_string()))
         );
     }
 
-    /// Manually moving the tree selection away from a flag search match
-    /// must drop the flag scroll target — otherwise the detail pane would
-    /// keep snapping back to a flag on a command the user has since
-    /// navigated away from.
-    ///
-    /// The press has to be one that genuinely moves. The filtered tree
-    /// here is two rows deep and the match puts the selection on the last
-    /// of them, so `j` cannot move at all — and a press that changes
-    /// nothing on screen leaves the target alone by design
-    /// ([`App::settle_selection`]). `k` is the move; the assertion below
-    /// that the selection changed keeps it one.
+    /// Leaving an item for its heading clears the item target.
     #[test]
     fn manual_navigation_clears_the_selected_flag_target() {
         let mut root = sample_tree();
@@ -2526,16 +2320,19 @@ mod tests {
         settle_search(&mut app);
         app.ensure_rows_fresh();
         assert!(app.selected_flag.is_some(), "precondition");
+        app.accept_result();
 
-        let before = app.selected_path();
-        app.move_up();
-        assert_ne!(app.selected_path(), before, "the press must actually move");
+        let before = app.selected_target();
+        app.collapse_or_jump_to_parent();
+        assert_ne!(
+            app.selected_target(),
+            before,
+            "the press must actually move"
+        );
         assert_eq!(app.selected_flag, None);
     }
 
-    /// A rows refresh with the same query and the same top result (the
-    /// background fill does this) leaves a manual scroll alone; a changed
-    /// query targets again.
+    /// Refresh preserves an item's scroll; a changed query starts at the top.
     #[test]
     fn refresh_keeps_a_manual_scroll_until_the_query_changes() {
         let mut root = sample_tree();
@@ -2552,16 +2349,22 @@ mod tests {
         settle_search(&mut app);
         app.ensure_rows_fresh();
         assert!(app.selected_flag.is_some(), "precondition");
+        app.set_detail_extent(100, 10);
 
         app.detail_scroll_down();
         app.mark_dirty();
         app.ensure_rows_fresh();
-        assert_eq!(app.selected_flag, None, "same top result: no re-target");
+        assert!(
+            app.selected_flag.is_some(),
+            "the row still selects its item"
+        );
+        assert_eq!(app.detail_scroll, 1, "the same result keeps its scroll");
 
         app.search_backspace();
         settle_search(&mut app);
         app.ensure_rows_fresh();
         assert!(app.selected_flag.is_some(), "new query: target again");
+        assert_eq!(app.detail_scroll, 0, "a changed query resets the item view");
     }
 
     /// `--print-selection`'s whole output, composed the way the user got
@@ -2589,7 +2392,11 @@ mod tests {
         settle_search(&mut app);
         app.ensure_rows_fresh();
 
-        assert_eq!(app.selected_row().unwrap().name, "rebase", "precondition");
+        assert_eq!(
+            app.selected_row().unwrap().name,
+            "-i, --autosquash",
+            "precondition"
+        );
         // The long spelling, not the `-i` the tool printed first.
         assert_eq!(
             app.selection_command().as_deref(),

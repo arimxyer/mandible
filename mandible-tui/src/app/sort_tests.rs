@@ -457,8 +457,10 @@ fn walk(app: &mut App, steps: usize) -> Vec<String> {
 #[test]
 fn n_and_p_walk_the_page_in_the_order_it_is_drawn() {
     let mut printed = search_page(DetailSort::Printed);
+    super::search_tests::command_page(&mut printed);
     assert_eq!(walk(&mut printed, 3), ["x-b", "x-a", "x-c"]);
     let mut sorted = search_page(DetailSort::Overall);
+    super::search_tests::command_page(&mut sorted);
     assert_eq!(walk(&mut sorted, 3), ["x-a", "x-b", "x-c"]);
 }
 

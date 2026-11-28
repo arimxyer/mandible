@@ -43,10 +43,21 @@ fn searched(query: &str, name: &str) -> App {
     app.focus_search();
     type_query(&mut app, query);
     app.accept_search();
-    if let Some(at) = app.rows().iter().position(|r| r.name == name) {
-        app.select_index(at);
-        app.selected_flag = None;
-    }
+    let at = app
+        .rows()
+        .iter()
+        .position(|r| r.path.last().is_some_and(|word| word == name))
+        .unwrap();
+    app.select_index(at);
+    app.accept_result();
+    let path = app.selected_path().unwrap();
+    let at = app
+        .rows()
+        .iter()
+        .position(|r| r.path == path && r.kind == crate::tree::RowKind::Command)
+        .unwrap();
+    app.select_index(at);
+    app.selected_flag = None;
     app
 }
 
@@ -63,10 +74,10 @@ fn line(buf: &Buffer, y: u16) -> String {
 }
 
 /// The row and column of `text` among the cells left of column `limit`.
-fn find_in(buf: &Buffer, text: &str, limit: u16) -> Option<(u16, u16)> {
+fn find_in(buf: &Buffer, text: &str, (start, limit): (u16, u16)) -> Option<(u16, u16)> {
     let want: Vec<String> = text.chars().map(|c| c.to_string()).collect();
     (0..buf.area.height).find_map(|y| {
-        (0..limit.saturating_sub(want.len() as u16)).find_map(|x| {
+        (start..limit.saturating_sub(want.len() as u16)).find_map(|x| {
             want.iter()
                 .enumerate()
                 .all(|(i, c)| buf[(x + i as u16, y)].symbol() == c)
@@ -76,12 +87,13 @@ fn find_in(buf: &Buffer, text: &str, limit: u16) -> Option<(u16, u16)> {
 }
 
 fn find(buf: &Buffer, text: &str) -> Option<(u16, u16)> {
-    find_in(buf, text, buf.area.width)
+    find_in(buf, text, (buf.area.width / 2, buf.area.width))
+        .or_else(|| find_in(buf, text, (0, buf.area.width)))
 }
 
 /// Search the commands list only.
 fn find_left(buf: &Buffer, text: &str) -> Option<(u16, u16)> {
-    find_in(buf, text, buf.area.width / 2)
+    find_in(buf, text, (0, buf.area.width / 2))
 }
 
 fn has(buf: &Buffer, x: u16, y: u16, m: Modifier) -> bool {
@@ -269,66 +281,6 @@ fn a_page_without_a_search_is_not_marked() {
 }
 
 #[test]
-fn list_rows_that_match_are_bold_and_context_rows_stay_plain() {
-    let app = searched("re", "commit");
-    let buf = draw(&app, 120, 30);
-    let (y, x) = find_left(&buf, "restore").unwrap();
-    assert!(has(&buf, x, y, Modifier::BOLD));
-    assert!(has(&buf, x, y, Modifier::UNDERLINED));
-    let (gy, gx) = find_left(&buf, "group").unwrap();
-    assert!(
-        !has(&buf, gx, gy, Modifier::BOLD),
-        "an ancestor kept for shape"
-    );
-    let (py, px) = find_left(&buf, "pull").unwrap();
-    assert!(has(&buf, px, py, Modifier::BOLD), "matches by an entity");
-    assert!(
-        !has(&buf, px, py, Modifier::UNDERLINED),
-        "its own name did not match"
-    );
-}
-
-#[test]
-fn the_selected_list_row_is_one_bar_with_a_light_foreground() {
-    let app = searched("re", "commit");
-    let buf = draw(&app, 120, 30);
-    let (y, x) = find_left(&buf, "commit").unwrap();
-    assert_eq!((fg(&buf, x, y), bg(&buf, x, y)), (crate::style::ACCENT, BG));
-    assert!(has(&buf, x, y, Modifier::BOLD));
-    let (sy, sx) = find_left(&buf, "Record changes").unwrap();
-    assert_eq!(sy, y);
-    assert_eq!((fg(&buf, sx, y), bg(&buf, sx, y)), (FG, BG), "summary");
-    assert!(!has(&buf, sx, y, Modifier::DIM) && !has(&buf, sx, y, Modifier::BOLD));
-    let (cy, cx) = find_left(&buf, "  2 found").unwrap();
-    assert_eq!((cy, fg(&buf, cx + 4, y), bg(&buf, cx + 4, y)), (y, FG, BG));
-    let edge = right_border(&buf, cx, y);
-    assert_eq!(bg(&buf, edge - 1, y), BG, "the margin is on the bar too");
-    assert!((x..edge).all(|c| bg(&buf, c, y) == BG), "no gap in the bar");
-    let (oy, ox) = find_left(&buf, "restore").unwrap();
-    assert_ne!(bg(&buf, ox, oy), BG, "other rows are not on it");
-}
-
-#[test]
-fn without_256_colors_or_without_color_the_whole_row_is_reversed() {
-    for palette in [
-        crate::style::Palette::basic(),
-        crate::style::Palette::plain(),
-    ] {
-        let mut app = searched("re", "commit");
-        app.set_palette(palette);
-        let buf = draw(&app, 120, 30);
-        let (y, x) = find_left(&buf, "commit").unwrap();
-        let (_, sx) = find_left(&buf, "Record changes").unwrap();
-        let (_, cx) = find_left(&buf, "  2 found").unwrap();
-        for at in [x, sx, cx + 4, right_border(&buf, cx, y) - 1] {
-            assert!(has(&buf, at, y, Modifier::REVERSED), "{palette:?} at {at}");
-            assert!(!has(&buf, at, y, Modifier::DIM));
-        }
-        assert_eq!(bg(&buf, x, y), Color::Reset);
-    }
-}
-
-#[test]
 fn the_selected_row_is_a_bar_without_any_search() {
     let mut app = App::new("tool".to_string(), tool());
     app.set_palette(crate::style::Palette::extended());
@@ -338,56 +290,6 @@ fn the_selected_row_is_a_bar_without_any_search() {
     assert_eq!(bg(&buf, x, y), BG);
     let edge = right_border(&buf, x, y);
     assert_eq!(bg(&buf, edge - 1, y), BG);
-}
-
-#[test]
-fn counts_sit_in_a_fixed_width_right_aligned_column() {
-    let app = searched("re", "commit");
-    let buf = draw(&app, 120, 30);
-    let (py, px) = find_left(&buf, "  1 found").unwrap();
-    let (cy, cx) = find_left(&buf, "  2 found").unwrap();
-    assert_eq!(cx, px, "both end at the same column");
-    assert_eq!(buf[(cx + 9, cy)].symbol(), " ", "one column of margin");
-    assert_eq!(buf[(cx + 10, cy)].symbol(), "│", "then the pane edge");
-    assert_eq!(buf[(px + 10, py)].symbol(), "│");
-    assert_ne!(cy, py);
-    assert!(
-        !line(&buf, find_left(&buf, "restore").unwrap().0).contains("found"),
-        "a name-only row has no count"
-    );
-}
-
-#[test]
-fn a_hundred_matches_read_99_plus() {
-    let mut big = cmd("big");
-    big.entities = (0..120).map(|i| flag(&format!("re{i}"), "x")).collect();
-    let mut root = cmd("tool");
-    root.subcommands = vec![big, cmd("small")];
-    let mut app = App::new("tool".to_string(), root);
-    app.focus_search();
-    type_query(&mut app, "re");
-    let buf = draw(&app, 120, 30);
-    assert!(find_left(&buf, "99+ found").is_some());
-}
-
-#[test]
-fn a_narrow_pane_drops_the_count_column_first() {
-    let app = searched("re", "clone");
-    let wide = draw(&app, 120, 30);
-    assert!(find(&wide, "found").is_some());
-    let narrow = draw(&app, 60, 20);
-    assert!(
-        find(&narrow, "found").is_none(),
-        "{}",
-        (0..20)
-            .map(|y| line(&narrow, y))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-    assert!(
-        find(&narrow, "commit").is_some(),
-        "the rows themselves stay"
-    );
 }
 
 #[test]
@@ -462,25 +364,6 @@ fn p_steps_back_from_the_detail_pane_too() {
 }
 
 #[test]
-fn the_count_column_goes_when_a_summary_would_get_under_20_columns() {
-    let app = searched("re", "commit");
-    let shows = |cols: u16| {
-        let buf = draw(&app, cols, 30);
-        find_left(&buf, "found").is_some()
-    };
-    let narrowest = (60..=120u16).find(|&c| shows(c)).unwrap();
-    assert!(!shows(narrowest - 1));
-    // The tree pane's inner width at that size: its top border row ends in
-    // `╮`. The summary column is 13 wide; it keeps 20 columns beside the
-    // count's 9, its 2-column gap and its 1-column margin.
-    let buf = draw(&app, narrowest, 30);
-    let top = (0..narrowest)
-        .find(|&x| buf[(x, 3)].symbol() == "╮")
-        .unwrap();
-    assert_eq!(usize::from(top) - 1, 13 + 20 + 9 + 2 + 1);
-}
-
-#[test]
 fn page_positions_follow_the_order_the_page_draws_groups_in() {
     let grouped = |name: &str, group: Option<&str>| {
         let mut e = flag(name, "x");
@@ -500,6 +383,14 @@ fn page_positions_follow_the_order_the_page_draws_groups_in() {
     app.focus_search();
     type_query(&mut app, "re-");
     app.accept_search();
+    app.accept_result();
+    let path = app.selected_path().unwrap();
+    app.select_index(
+        app.rows()
+            .iter()
+            .position(|r| r.path == path && r.kind == crate::tree::RowKind::Command)
+            .unwrap(),
+    );
     let buf = draw(&app, 120, 40);
     let mut by_screen: Vec<(u16, String)> = ["re-b1", "re-plain", "re-a1", "re-b2"]
         .iter()
