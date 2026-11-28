@@ -100,7 +100,7 @@ fn handle_search_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
     match key.code {
         // Search acceptance never prints a shell selection (§2).
         KeyCode::Esc => app.cancel_search(),
-        KeyCode::Enter => app.accept_search(),
+        KeyCode::Enter => app.accept_in_box(),
         KeyCode::Backspace => app.search_backspace(),
         // Tab takes the dim suggestion; without one it does nothing.
         KeyCode::Tab => app.accept_ghost(),
@@ -442,7 +442,8 @@ mod tests {
         );
     }
 
-    /// Search-box Enter and result Enter never print; tree Enter does.
+    /// Search-box Enter reveals the tree row without printing; the next
+    /// Enter prints (two steps, spec §2).
     #[test]
     fn enter_keeps_its_search_meaning_under_print_selection() {
         let mut a = flag_app();
@@ -460,17 +461,8 @@ mod tests {
             "Enter in the search box must not print"
         );
         assert_eq!(a.focus, Focus::Tree, "Enter closes search focus");
-        assert_eq!(
-            a.active_filter(),
-            Some("a"),
-            "and keeps the filter it committed"
-        );
-
-        assert_eq!(handle_key(&mut a, key(KeyCode::Enter)), None);
-        assert!(
-            !a.showing_results(),
-            "the first list Enter reveals the tree row"
-        );
+        assert!(!a.showing_results(), "and reveals the tree row");
+        assert_eq!(a.search_query, "a", "keeping the keyword for `/`");
         assert_eq!(
             handle_key(&mut a, key(KeyCode::Enter)),
             Some(Effect::PrintSelection("git commit --amend".to_string())),

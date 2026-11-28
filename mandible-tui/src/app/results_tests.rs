@@ -48,8 +48,9 @@ fn enter_reveals_the_exact_item_then_prints_on_the_next_enter() {
     app.print_selection = true;
     app.focus_search();
     type_query(&mut app, "--squash");
-    app.move_down();
-    app.accept_search();
+    let down = KeyEvent::from(KeyCode::Down);
+    assert_eq!(crate::event::handle_key(&mut app, down), None);
+    assert_eq!(app.focus, Focus::Search, "still typing");
     let target = app.selected_target();
     let enter = KeyEvent::from(KeyCode::Enter);
     assert_eq!(crate::event::handle_key(&mut app, enter), None);

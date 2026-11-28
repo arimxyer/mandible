@@ -220,7 +220,7 @@ Selecting a command or heading shows the complete command page.
 | `Home`/`End` | First or last visible row; top or bottom of the focused detail pane |
 | `→`/`Enter`/`l` | Expand a command or heading. Items never expand or request extraction. In results, Enter reveals the selected tree row |
 | `←`/`h` | Collapse, or jump to the parent. An item's parent is its heading. These keys do nothing in results |
-| `/` | Open the search box with the retained keyword. Enter in the box focuses the result list |
+| `/` | Open the search box with the retained keyword. Enter in the box reveals the selected result's tree row |
 | `Esc` | Close help, return sideways scroll to column zero, or cancel search. Cancellation restores the tree cursor from before `/` |
 | `Tab` | Move focus between tree and detail pane (detail pane scrolls with `↑↓`). In the search box, take the dim suggestion (§10). In the `?` pop-up, switch between its keys and settings tabs (§9.5) |
 | `t` | Verbatim view: show the tool's own `--help` output, the bytes this node was parsed from, instead of the parse |
@@ -257,9 +257,8 @@ event loop polls.
 **Handing the command over: `--print-selection`.** Enter on a tree row
 prints the command path and selected flag's typed spelling to stdout, then exits.
 No value placeholder is appended.
-The search box's Enter focuses the result list without printing.
-Enter on a result reveals its tree row without printing.
-A second Enter from that list selection prints the command.
+Enter in the search box, or on a result, reveals that result's tree row without printing.
+A second Enter on that row prints the command.
 `→` and `l` still expand commands and headings.
 `q` and `Ctrl-C` quit without printing.
 
@@ -2751,8 +2750,8 @@ findable, and how a match is shown in context.
     notice for a query that has matches.
 12. Search has a typing state and a result-list state.
     While typing, the bar shows `›` and the keyword.
-    Enter focuses the result list and preserves the chosen hit.
-    Enter on a result leaves search and reveals that target in the tree.
+    Enter, in the box or on a result, leaves search and reveals the selected
+    target in the tree. With no match, Enter in the box only leaves the box.
     The keyword remains available when `/` opens search again.
     Esc in either search state cancels and restores the saved tree cursor and viewport.
     Cancellation clears the keyword.

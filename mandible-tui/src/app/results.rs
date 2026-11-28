@@ -215,6 +215,17 @@ impl App {
         }
     }
 
+    /// Enter in the search box: reveal the selected result's tree row, as
+    /// Enter on the result does. With no match it only leaves the box.
+    pub fn accept_in_box(&mut self) {
+        self.ensure_rows_fresh();
+        if self.no_match {
+            self.accept_search();
+        } else {
+            self.accept_result();
+        }
+    }
+
     /// Enter on a result reveals its row; a later Enter can print it.
     pub fn accept_result(&mut self) {
         self.ensure_rows_fresh();
@@ -224,6 +235,7 @@ impl App {
         let Some(target) = self.selected_target() else {
             return;
         };
+        self.focus = Focus::Tree;
         self.reveal_target(&target);
         self.results_active = false;
         self.flag_target_source = None;
