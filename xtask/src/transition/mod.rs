@@ -14,12 +14,10 @@
 //! Non-blocking by design (maintainer decision D4): `cargo xtask
 //! sweep-diff` always exits `0`; no `--check`/`--gate` flag exists here.
 //!
-//! Truncated tool names are a real hazard: `coverage::truncate_col` elides
-//! long names with `…`, so two different names can render identically. A
-//! truncated row (detected in [`parse_scoreboard`]) is dropped from the
-//! comparison entirely rather than joined, to avoid diffing one tool's
-//! before against a different tool's after — the drop count is reported
-//! ([`ParsedScoreboard::truncated_dropped`]).
+//! Text scoreboards retain full tool names in a JSON trailer when the
+//! display name ends in `…` (§13.1). Legacy rows without that trailer
+//! are dropped if truncated, since different names can render identically.
+//! [`ParsedScoreboard::truncated_dropped`] reports those drops.
 
 mod diff;
 mod fingerprint;
@@ -101,9 +99,8 @@ impl ParsedRow {
 #[derive(Debug, Default)]
 pub struct ParsedScoreboard {
     pub rows: BTreeMap<String, ParsedRow>,
-    /// Rows dropped because the tool-name column was truncated
-    /// (`coverage::truncate_col`'s `…` marker) — never joined, since a
-    /// truncated name can collide with a different tool's truncated name.
+    /// Legacy rows dropped because their truncated tool-name column has
+    /// no full-name trailer. Such names can collide and cannot be joined.
     pub truncated_dropped: usize,
     /// Rows dropped because a numeric field didn't parse (a hand-edited or
     /// corrupted scoreboard, or a row whose content overflowed its nominal

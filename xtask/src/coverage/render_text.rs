@@ -7,13 +7,9 @@ use super::aggregate::{aggregate_footer_line, framework_summary_lines};
 use super::fingerprint::{fingerprint_lines, ToolFingerprint};
 use super::Aggregate;
 
-/// Fixed display width for the `tool` column in [`ScoreFormat::Text`]
-/// output. Truncated (never just left unbounded) because real tool names
-/// on a real `PATH` blow past any reasonable assumption —
-/// `aarch64-linux-gnu-cpp-13` (24 chars), `UnicodeNameMappingGenerator-18`
-/// (31 chars) — and an untruncated long name shoves every column after it
-/// out of alignment for that one row, which is exactly the bug this
-/// constant (and [`truncate_col`]) exists to fix.
+/// Fixed display width for the `tool` column in text output.
+/// Names ending in `…` carry a JSON full-name trailer after the status.
+/// See §13.1 and `text_scoreboards_join_full_tool_names`.
 pub(crate) const TOOL_COL_WIDTH: usize = 24;
 /// Fixed display width for the `tier(s)` column, same reasoning.
 pub(crate) const TIER_COL_WIDTH: usize = 18;
@@ -300,11 +296,7 @@ pub(super) fn truncate_col(s: &str, width: usize) -> String {
 }
 
 pub(super) fn render_text(rows: &[Row], aggregate: &Aggregate) -> String {
-    // Note the fixed `{:<N}` widths on the *truncated* string, not the
-    // raw one: `{:<N}` only ever pads to a minimum width, it never
-    // truncates — feeding it an untruncated long tool/tier/framework name
-    // is exactly what let one long name shove every later column out of
-    // alignment for that row.
+    // Keep display columns aligned; the trailer preserves ambiguous names (§13.1).
     let mut out = String::new();
     out.push_str(&format!(
         "{:<tw$} {:<iw$} {:<fw$} {:>nw$}{:>flw$}{:>pw$}{:>msw$}{:>sw$}{:>manw$}{:>miw$}{:>ew$}{:>bw$}  {}\n",
@@ -343,9 +335,10 @@ pub(super) fn render_text(rows: &[Row], aggregate: &Aggregate) -> String {
             .pct_flags_with_text
             .map(|p| format!("{p:.0}%"))
             .unwrap_or_else(|| "—".to_string());
+        let tool = truncate_col(&row.tool, TOOL_COL_WIDTH);
         out.push_str(&format!(
-            "{:<tw$} {:<iw$} {:<fw$} {:>nw$}{:>flw$}{:>pw$}{:>msw$}{:>sw$}{:>manw$}{:>miw$}{:>ew$}{:>bw$}  {}\n",
-            truncate_col(&row.tool, TOOL_COL_WIDTH),
+            "{:<tw$} {:<iw$} {:<fw$} {:>nw$}{:>flw$}{:>pw$}{:>msw$}{:>sw$}{:>manw$}{:>miw$}{:>ew$}{:>bw$}  {}",
+            tool,
             truncate_col(&row.tiers, TIER_COL_WIDTH),
             truncate_col(&row.framework, FRAMEWORK_COL_WIDTH),
             row.nodes,
@@ -371,6 +364,13 @@ pub(super) fn render_text(rows: &[Row], aggregate: &Aggregate) -> String {
             ew = EXISTENCE_COL_WIDTH,
             bw = BUNDLE_COL_WIDTH,
         ));
+        if tool.ends_with('…') {
+            out.push_str("\ttool=");
+            out.push_str(
+                &serde_json::to_string(&row.tool).expect("serializing a tool name cannot fail"),
+            );
+        }
+        out.push('\n');
     }
     out.push_str(&aggregate_footer_line(aggregate));
     out.push('\n');
@@ -756,6 +756,41 @@ mod tests {
             widths.windows(2).all(|w| w[0] == w[1]),
             "column widths were not aligned: {widths:?}\n{table}"
         );
+    }
+
+    #[test]
+    fn text_scoreboards_join_full_tool_names() {
+        use crate::transition::{diff, parse_scoreboard, render_text as render_diff};
+
+        let names = [
+            "aarch64-linux-gnu-cpp-13-extremely-long-name",
+            "aarch64-linux-gnu-cpp-13-extremely-long-sibling",
+            "unicode-λ-with-quote-\"-and-backslash-\\-long-name",
+            "abcdefghijklmnopqrstuvw…",
+        ];
+        let render = |flags| {
+            let rows: Vec<Row> = names
+                .iter()
+                .map(|name| row(name, flags, Some(100.0), "ok"))
+                .collect();
+            render_text(&rows, &compute_aggregate(&rows))
+        };
+        let before = parse_scoreboard(&render(5));
+        let after = parse_scoreboard(&render(7));
+        for parsed in [&before, &after] {
+            assert_eq!(parsed.truncated_dropped, 0);
+            assert_eq!(parsed.unparseable_dropped, 0);
+            assert_eq!(parsed.rows.len(), names.len());
+            for name in names {
+                assert_eq!(parsed.rows[name].tool, name);
+                assert_eq!(parsed.rows[name].status, "ok");
+            }
+        }
+        let report = render_diff(&diff(&before, &after));
+        assert!(report.contains("4 matched, 0 appeared, 0 disappeared"));
+        for name in names {
+            assert!(report.contains(&format!("{name}: 5 -> 7 (+2)")), "{report}");
+        }
     }
 
     /// "Surfacing unidentified tools for audit": the top-unidentified list

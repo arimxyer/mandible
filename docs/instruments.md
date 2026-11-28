@@ -17,6 +17,11 @@ run at full-`PATH` scale instead of on an 80-tool sample. `xtask audit` is
 that instrument today, and it cannot yet reach that scale because each
 tool needs a human minute.
 
+Text scoreboards keep a 24-character tool display column.
+When that display ends in `…`, the row appends `\ttool=<JSON string>` after its status.
+The JSON string carries the full tool name, with control characters escaped.
+All other columns keep their fixed offsets.
+
 ## Corpus (`xtask corpus`)
 
 Corpus replays every fixture under `corpus/<tool>/<version>/` against the
@@ -53,6 +58,10 @@ ships as a non-blocking report by maintainer decision. It retires as a
 standalone command once its check is wired into `coverage --check` as a
 hard gate after a burn-in period; a human would no longer need to run it
 by hand before and after a change.
+
+SweepDiff joins names from the full-name trailer when present.
+It still reads older scoreboards without trailers.
+It drops truncated legacy rows and reports their count rather than guessing their names.
 
 ### Known defect: two same-spelling entities collide in the fingerprint
 

@@ -128,21 +128,27 @@ enum LineResult {
 }
 
 fn parse_line(line: &str, offsets: &RowOffsets) -> LineResult {
+    let (line, full_tool) = match line.split_once("\ttool=") {
+        Some((row, name)) => match serde_json::from_str::<String>(name) {
+            Ok(name) if !name.is_empty() => (row, Some(name)),
+            _ => return LineResult::Unparseable,
+        },
+        None => (line, None),
+    };
     let chars: Vec<char> = line.chars().collect();
 
-    let Some(tool) = slice(&chars, offsets.tool) else {
-        return LineResult::Unparseable;
+    let tool = if let Some(tool) = full_tool {
+        tool
+    } else {
+        let Some(tool) = slice(&chars, offsets.tool) else {
+            return LineResult::Unparseable;
+        };
+        // Legacy truncated names have no trailer and cannot be joined (§13.1).
+        if tool.chars().count() == TOOL_COL_WIDTH && tool.ends_with('…') {
+            return LineResult::Truncated;
+        }
+        tool
     };
-    // Detection mirrors `coverage::truncate_col` exactly: it never leaves a
-    // string shorter than `width` chars once it truncates, and it only
-    // ever appends `…` in that path. A tool name that happens to be
-    // naturally exactly `TOOL_COL_WIDTH` chars long *and* end in a literal
-    // `…` is the one false positive this shares with the renderer itself;
-    // accepted for the same reason `truncate_col`'s own doc comment
-    // accepts it (real tool names are overwhelmingly ASCII).
-    if tool.chars().count() == TOOL_COL_WIDTH && tool.ends_with('…') {
-        return LineResult::Truncated;
-    }
     if tool.is_empty() {
         return LineResult::Unparseable;
     }

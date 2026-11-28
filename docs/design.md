@@ -2931,7 +2931,11 @@ than judged tool by tool.
 1. `cargo xtask coverage` runs extraction across every executable on
    `PATH` and emits a scoreboard: tool, tier(s), nodes, flags,
    `%flags_text`, ms, status. The scoreboard is checked into the repo and
-   diffed on every parser change.
+   diffed on every parser change. The text format uses a 24-character tool
+   display column. A display name ending in `…` appends `\ttool=<JSON string>`
+   after the status, with the full tool name encoded as a JSON string.
+   SweepDiff uses that name and retains fixed offsets for the other columns.
+   Legacy truncated rows without a trailer remain dropped and counted.
 2. The regression gate: the `%flags_text` aggregate and the `no-tier`
    count may never worsen. `%flags_text` is `described / describable`,
    not `described / total`. A flag whose only source structurally cannot
