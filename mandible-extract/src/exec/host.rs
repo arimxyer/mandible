@@ -40,7 +40,9 @@ pub fn run(
     for (key, value) in env {
         cmd.env(key, value);
     }
-    let out = cmd.output()?;
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let (child, _owner) = super::children::spawn(&mut cmd)?;
+    let out = child.wait_with_output()?;
     Ok(HostOutput {
         success: out.status.success(),
         code: out.status.code(),
@@ -76,14 +78,15 @@ pub fn run_capped(
 ) -> io::Result<Capped> {
     use std::os::unix::process::CommandExt;
     let stderr = std::fs::File::create(stderr_to)?;
-    let mut child = Command::new(program)
-        .args(args)
-        .current_dir(cwd)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(stderr)
-        .process_group(0)
-        .spawn()?;
+    let (mut child, _owner) = super::children::spawn(
+        Command::new(program)
+            .args(args)
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(stderr)
+            .process_group(0),
+    )?;
     let start = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {

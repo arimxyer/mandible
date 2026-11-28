@@ -18,7 +18,10 @@
 //! never become a reason to loosen the first layer.
 
 pub mod canary;
+mod children;
 pub mod containment;
+#[cfg(all(test, target_os = "linux"))]
+mod deadline_tests;
 #[cfg(all(unix, feature = "dev-host"))]
 pub mod host;
 mod kept;

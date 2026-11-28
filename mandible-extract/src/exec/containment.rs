@@ -212,7 +212,16 @@ pub enum ContainmentError {
 pub fn probe_namespace_support() -> NamespaceSupport {
     let user = unshare_probe(&["--user", "--map-root-user", "--", "true"]);
     let pid = unshare_probe(&["--user", "--map-root-user", "--pid", "--fork", "--", "true"]);
-    let mount = unshare_probe(&["--user", "--map-root-user", "--mount", "--", "true"]);
+    let mount = unshare_probe(&[
+        "--user",
+        "--map-root-user",
+        "--pid",
+        "--mount",
+        "--fork",
+        "--mount-proc",
+        "--",
+        "true",
+    ]);
     NamespaceSupport { user, pid, mount }
 }
 
@@ -294,6 +303,8 @@ pub fn enter_or_refuse_with_scoreboard(scoreboard: Option<File>) -> ContainmentE
         "--pid",
         "--mount",
         "--fork",
+        "--mount-proc",
+        "--kill-child=KILL",
         "--",
     ]);
     cmd.arg(&exe);
@@ -436,6 +447,11 @@ mod tests {
                 .map(|u| u.to_string())
                 .unwrap_or_else(|| "?".to_string());
             let pid = std::process::id();
+            let stat = std::fs::read_to_string("/proc/self/stat").expect("namespace procfs");
+            assert!(
+                stat.starts_with(&format!("{pid} ")),
+                "/proc must use namespace PIDs: {stat}"
+            );
             println!("CONTAINED:uid={uid},pid={pid}");
             std::process::exit(0);
         }

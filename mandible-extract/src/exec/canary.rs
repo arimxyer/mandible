@@ -176,6 +176,7 @@ impl PtyCanary {
 pub struct ProcessCanary {
     name: String,
     child: Child,
+    _owner: super::children::ChildOwner,
     /// Keeps the symlink alive for the process's lifetime; removed on
     /// drop.
     _symlink_dir: tempfile::TempDir,
@@ -200,16 +201,18 @@ impl ProcessCanary {
         #[cfg(unix)]
         std::os::unix::fs::symlink("/bin/sh", &link_path)?;
 
-        let child = Command::new(&link_path)
-            .args(["-c", "read _"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+        let (child, owner) = super::children::spawn(
+            Command::new(&link_path)
+                .args(["-c", "read _"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null()),
+        )?;
 
         Ok(ProcessCanary {
             name: name.to_string(),
             child,
+            _owner: owner,
             _symlink_dir: symlink_dir,
         })
     }

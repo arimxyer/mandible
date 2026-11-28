@@ -1,33 +1,13 @@
-//! Descendant reaping: no probe is declared complete while anything it
-//! started is still alive (spec §6 rule 4).
+//! Linux probe cleanup (§6 rule 4).
 //!
-//! A program that daemonises (`fork()`, parent exits, child `setsid()`s)
-//! leaves the process group and session `spawn.rs` tracks — nothing then
-//! points back at the probe that started it. Two-part fix:
+//! Subreaper adoption keeps orphaned descendants waitable. A unique inherited
+//! token identifies live survivors even after group, session, or parent changes.
+//! Zombies lose their environment, so `children` excludes owned statuses before
+//! reaping adopted zombies by PID. Never use a wildcard wait.
 //!
-//! 1. **Subreaper adoption** (`prctl(PR_SET_CHILD_SUBREAPER)`, Linux ≥3.4):
-//!    orphaned descendants reparent to us regardless of fork/setsid depth,
-//!    so escapees are just "our own children" in `/proc`, not all of it.
-//! 2. **Per-invocation token**: every probe carries a unique
-//!    [`PROBE_TOKEN_VAR`] value, inherited across fork/exec. A process is
-//!    killed only when both adopted by us and carrying this invocation's
-//!    exact token, so a concurrent probe's child is untouchable by
-//!    construction.
-//!
-//! **Kill by pid, never by process group** — the escapee's group id is
-//! often the direct child's already-waited-on pid, which the kernel may
-//! have recycled; signalling that group could hit an unrelated process.
-//!
-//! **Bounded, always**: rounds and a wall-clock budget cap the work, so a
-//! process in uninterruptible sleep delays a probe by milliseconds rather
-//! than becoming a new hang.
-//!
-//! The reap runs inside the probe call, so it cannot run when this
-//! process dies mid-probe. [`die_with_parent`] covers that case: the
-//! direct child asks the kernel for SIGKILL when its parent dies.
-//!
-//! **Linux only.** Elsewhere this module is a no-op; the leak stands as
-//! the documented residual risk (spec §6 rule 8).
+//! Cleanup has a 500 ms budget; output readers enforce an independent deadline.
+//! Token removal or an unreadable environment can defeat attribution. Outside
+//! Linux, only the direct child and its process group can be killed.
 
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -122,32 +102,29 @@ pub(super) fn die_with_parent(_parent: i32) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Kill and reap every process this invocation started that is still
-/// alive, returning how many were dealt with.
-///
-/// Call *after* the direct child has been waited on and *before* joining
-/// the output readers: a descendant holding the inherited stdout/stderr
-/// pipe open keeps those readers blocked at EOF, so reaping first is what
-/// makes the read finish promptly as well as what stops the leak.
+/// Kill attributed survivors and reap adopted zombies before returning.
+/// Output readers enforce their own deadline if attribution fails (§6 rule 4).
 #[cfg(target_os = "linux")]
 pub(super) fn reap_probe_descendants(token: &str) -> usize {
     use nix::sys::signal::{kill, Signal};
     use nix::unistd::Pid;
     use std::time::Instant;
 
-    let me = std::process::id() as i32;
+    let Some(view) = ProcView::current() else {
+        return 0;
+    };
     let deadline = Instant::now() + REAP_BUDGET;
     let mut reaped = 0usize;
 
     for _ in 0..MAX_ROUNDS {
-        let escapees = adopted_children_with_token(me, token);
+        let escapees = probe_survivors(&view, token, deadline);
         if escapees.is_empty() {
             break;
         }
-        for pid in escapees {
-            // By pid, never by process group — see this module's doc
-            // comment. Anything this unparents is picked up next round.
+        for &pid in &escapees {
             let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+        }
+        for pid in escapees {
             wait_briefly_for(pid, deadline);
             reaped += 1;
         }
@@ -155,6 +132,7 @@ pub(super) fn reap_probe_descendants(token: &str) -> usize {
             break;
         }
     }
+    probe_survivors(&view, token, deadline);
     reaped
 }
 
@@ -163,16 +141,56 @@ pub(super) fn reap_probe_descendants(_token: &str) -> usize {
     0
 }
 
-/// Every process that is both a child of `me` (by adoption, since a
-/// probe's direct child has already been waited on by the time this runs)
-/// and carrying `token` in its environment.
 #[cfg(target_os = "linux")]
-fn adopted_children_with_token(me: i32, token: &str) -> Vec<i32> {
+struct ProcView {
+    me: i32,
+    depth: usize,
+}
+
+#[cfg(target_os = "linux")]
+impl ProcView {
+    fn current() -> Option<Self> {
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let mut ids = namespace_ids(&status)?;
+        let me = ids.next()?.parse().ok()?;
+        let mut depth = 1;
+        let mut last = me;
+        for id in ids {
+            last = id.parse().ok()?;
+            depth += 1;
+        }
+        (last == std::process::id() as i32).then_some(Self { me, depth })
+    }
+
+    fn local_pid(&self, proc_pid: i32) -> Option<i32> {
+        if self.depth == 1 {
+            return Some(proc_pid);
+        }
+        let status = std::fs::read_to_string(format!("/proc/{proc_pid}/status")).ok()?;
+        namespace_ids(&status)?.nth(self.depth - 1)?.parse().ok()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn namespace_ids(status: &str) -> Option<std::str::SplitWhitespace<'_>> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("NSpid:"))
+        .map(str::split_whitespace)
+}
+
+/// Find live token holders and reap unowned adopted zombies.
+#[cfg(target_os = "linux")]
+fn probe_survivors(view: &ProcView, token: &str, deadline: std::time::Instant) -> Vec<i32> {
     let mut out = Vec::new();
+    let mut zombies = Vec::new();
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return out;
     };
     for entry in entries.flatten() {
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
         let Some(pid) = entry
             .file_name()
             .to_str()
@@ -180,16 +198,24 @@ fn adopted_children_with_token(me: i32, token: &str) -> Vec<i32> {
         else {
             continue;
         };
-        if pid == me {
+        if pid == view.me {
             continue;
         }
-        if parent_of(pid) != Some(me) {
+        let Some((state, parent)) = state_and_parent(pid) else {
             continue;
-        }
-        if has_token(pid, token) {
-            out.push(pid);
+        };
+        if parent == view.me && state == b'Z' {
+            // Zombies have no environment; an owned Child keeps its exit status.
+            if let Some(local) = view.local_pid(pid) {
+                zombies.push(local);
+            }
+        } else if has_token(pid, token) {
+            if let Some(local) = view.local_pid(pid) {
+                out.push(local);
+            }
         }
     }
+    super::children::reap_zombies(&zombies);
     out
 }
 
@@ -200,12 +226,20 @@ fn adopted_children_with_token(me: i32, token: &str) -> Vec<i32> {
 /// parentheses and free to contain both spaces and parentheses of its own
 /// (`(sh -c foo)`, `(some (thing))`), which is exactly what makes naive
 /// field indexing wrong on precisely the processes worth catching.
-#[cfg(target_os = "linux")]
+#[cfg(all(test, target_os = "linux"))]
 fn parent_of(pid: i32) -> Option<i32> {
+    state_and_parent(pid).map(|(_, parent)| parent)
+}
+
+#[cfg(target_os = "linux")]
+fn state_and_parent(pid: i32) -> Option<(u8, i32)> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let after_comm = &stat[stat.rfind(')')? + 1..];
-    // Fields after `comm`: state, ppid, ...
-    after_comm.split_whitespace().nth(1)?.parse().ok()
+    let mut fields = after_comm.split_whitespace();
+    Some((
+        *fields.next()?.as_bytes().first()?,
+        fields.next()?.parse().ok()?,
+    ))
 }
 
 /// True if `pid`'s environment contains exactly `MANDIBLE_PROBE_ID=<token>`.

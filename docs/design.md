@@ -1256,9 +1256,12 @@ allowlist below.
 
 3. **stdin is always `/dev/null`.** No tier may ever inherit or pipe stdin.
 
-4. **Hard wall-clock cap**, 2 s for `detect`, 30 s for `extract_node`. On
-   expiry, kill the process group, not just the child, since a completion
-   script can spawn helpers a direct-child kill would leak.
+4. **Hard wall-clock cap**, 2 s for `detect`, 30 s for `extract_node`. The
+   cap covers the direct child and both output pipes, including inherited
+   writers whose parent has already exited. On expiry, SIGKILL the process
+   group and the direct child independently. Never wait without a deadline
+   after signalling: direct-child polling gets 100 ms, descendant cleanup
+   gets 500 ms, and Unix readers use nonblocking reads with the probe's cap.
 
    A help probe that hits the cap is a timed-out page. Its partial output is
    never read, and the page is never answered from another probe's text:
@@ -1278,25 +1281,24 @@ allowlist below.
    `exec::run_probe`, which hands each probe what is left of the read's limit.
    Outside a scope each probe has the default cap to itself.
 
-   The process group is not sufficient on its own: a program that
-   daemonises (`fork`, parent exits, child `setsid`s) leaves the group and
-   the session, after which nothing about the survivor points back at the
-   probe. This is not a hang — every probe that leaked one still returned
-   normally within its own timeout — so no timeout change could have
-   caught it. [M-24] has the measured count and the tools involved.
+   A process group is not sufficient on its own. A program that daemonises
+   can leave both its group and session. A surviving writer can hold an
+   inherited output pipe open after the direct child exits. That page is
+   timed out when the pipe reaches the cap, even if the child exited zero.
+   A detached daemon that closed both pipes is cleaned up without a timeout.
 
    `run_inert` reaps before returning. The process marks itself a child
    subreaper (`prctl(PR_SET_CHILD_SUBREAPER)`), so an orphaned descendant is
    reparented to mandible regardless of how many times it forked or
    `setsid`ed. A per-invocation token in the probe's environment,
-   cross-checked against `/proc/<pid>/environ`, attributes a survivor to
-   *this* probe, since adoption alone cannot distinguish a leaked daemon
-   from a concurrent probe's legitimate child. Killing is by pid, never by
-   process group, since an escapee's pgid is usually its already-recycled
-   direct-child pid. Linux only; elsewhere the leak stands as the residual
-   risk rule 8 documents. This is containment for a probe that should never
-   have been sent, never a reason to send a riskier one — the fix is rule
-   1a and §7 Tier C's evidence gate.
+   cross-checked against `/proc/<pid>/environ`, attributes live survivors to
+   this probe, including descendants not yet adopted. Killing is by PID.
+   Every kill round signals all candidates before bounded waits.
+   Zombies have empty environments. Cleanup waits for adopted zombies by
+   PID after excluding registered, owned `Child` handles under a shared lock.
+   Probe, canary, and developer-helper spawns register before releasing that
+   lock, so cleanup cannot steal their exit statuses. Linux only; elsewhere
+   descendant cleanup remains the residual risk rule 8 documents.
 
    The reap runs inside `run_inert`, so it cannot run when mandible itself
    exits or is killed while a probe is in flight. On Linux the probe's
@@ -1310,6 +1312,13 @@ allowlist below.
    since a tool that streams forever must not exhaust memory. Reader
    threads or a poll loop are mandatory to avoid pipe deadlock on large
    output.
+
+   Full-PATH containment mounts `/proc` for its new PID namespace with
+   `unshare --mount-proc`. Without that mount, `/proc` exposes host PIDs.
+   Linux cleanup translates those IDs through `NSpid` when an external
+   caller supplies a PID namespace without a matching `/proc` mount.
+   Signals and waits always use IDs visible in mandible's own PID namespace.
+   The launcher uses `--kill-child=KILL`, so its death also ends namespace PID 1.
 
 6. **Sanitized environment, and a new session.** Clear `LESS`; set (not
    merely clear) `PAGER`, `MANPAGER`, `GIT_PAGER`, `SYSTEMD_PAGER` to `cat`,
@@ -1370,18 +1379,13 @@ allowlist below.
    `~/package.json` or a dotfiles repository at `~/.git`. This is a known
    limit.
 
-   Full containment needs OS-level sandboxing; until then this is a
-   documented limit, not a closed one. The timeout kills the probe's
-   process group, which a `setsid`ing child leaves, so anything that
-   daemonises can survive it — a CI sweep measured this directly, naming
-   the tools that started and never finished (a browser-driver server, an
-   editor, a REPL, a kernel-probe attacher). The common property is not the
-   tool but the behavior: `--help` is not what these programs do when they
-   do not recognize it, and what they do instead outlives the process
-   group mandible can reach. Exposure differs sharply by use: interactive
-   use probes one tool and its subcommands, while the coverage harness runs
-   thousands of arbitrary binaries in one process and is the only place
-   orphans accumulate.
+   Full containment needs OS-level sandboxing. The scratch redirect does
+   not stop network traffic or writes to absolute paths. Linux token
+   cleanup finds group and session escapees while their environment remains
+   readable. A descendant that removes its token and detaches before
+   cleanup cannot be attributed safely. An uninterruptible process can
+   survive SIGKILL until the kernel operation finishes. Neither case may
+   block Unix output readers beyond their deadline.
 
    One deliberate exception: toolchain-resolution variables
    (`RUSTUP_HOME`, `CARGO_HOME`, `PYENV_ROOT`, `NVM_DIR`, `RBENV_ROOT`,
@@ -1873,6 +1877,9 @@ mandible/                          (workspace root)
 2. `mandible-extract/src/exec/` is the only module permitted to use
    `std::process`. A `#![deny]`-style test greps the workspace for
    `Command::new` outside that module and fails the build otherwise.
+   Full-PATH sweeps re-execute under user, PID, and mount namespaces.
+   Their private `/proc` mount must use the new PID namespace (§6 rule 4),
+   so descendant discovery, signalling, and orphan waits use the same IDs.
 3. Per-tier modules sit behind feature flags. Default features:
    `help-text`, `completion-script`, `native`. Optional: `manpage`.
 

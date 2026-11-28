@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The mouse wheel scrolls the commands pane all the way down instead of stopping where the selection would leave the screen, and each wheel step moves 3 rows or lines in either pane.
 - Collapsing an item section after wheel scrolling keeps mouse clicks aligned with the visible rows.
 - Wide search finds displayed item metadata, choice descriptions, and command descriptions, usage forms, examples, and unparsed text; name search is unchanged.
+- Probe deadlines now cover inherited output pipes, kill detached Linux descendants, and reap orphan zombies in contained sweeps.
 
 ## [0.9.1] - 2026-11-14
 
