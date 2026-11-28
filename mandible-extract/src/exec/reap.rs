@@ -110,12 +110,14 @@ pub(super) fn reap_probe_descendants(token: &str) -> usize {
     use nix::unistd::Pid;
     use std::time::Instant;
 
-    let me = std::process::id() as i32;
+    let Some(view) = ProcView::current() else {
+        return 0;
+    };
     let deadline = Instant::now() + REAP_BUDGET;
     let mut reaped = 0usize;
 
     for _ in 0..MAX_ROUNDS {
-        let escapees = probe_survivors(me, token);
+        let escapees = probe_survivors(&view, token);
         if escapees.is_empty() {
             break;
         }
@@ -130,7 +132,7 @@ pub(super) fn reap_probe_descendants(token: &str) -> usize {
             break;
         }
     }
-    probe_survivors(me, token);
+    probe_survivors(&view, token);
     reaped
 }
 
@@ -139,9 +141,47 @@ pub(super) fn reap_probe_descendants(_token: &str) -> usize {
     0
 }
 
+#[cfg(target_os = "linux")]
+struct ProcView {
+    me: i32,
+    depth: usize,
+}
+
+#[cfg(target_os = "linux")]
+impl ProcView {
+    fn current() -> Option<Self> {
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let mut ids = namespace_ids(&status)?;
+        let me = ids.next()?.parse().ok()?;
+        let mut depth = 1;
+        let mut last = me;
+        for id in ids {
+            last = id.parse().ok()?;
+            depth += 1;
+        }
+        (last == std::process::id() as i32).then_some(Self { me, depth })
+    }
+
+    fn local_pid(&self, proc_pid: i32) -> Option<i32> {
+        if self.depth == 1 {
+            return Some(proc_pid);
+        }
+        let status = std::fs::read_to_string(format!("/proc/{proc_pid}/status")).ok()?;
+        namespace_ids(&status)?.nth(self.depth - 1)?.parse().ok()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn namespace_ids(status: &str) -> Option<std::str::SplitWhitespace<'_>> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("NSpid:"))
+        .map(str::split_whitespace)
+}
+
 /// Find live token holders and reap unowned adopted zombies.
 #[cfg(target_os = "linux")]
-fn probe_survivors(me: i32, token: &str) -> Vec<i32> {
+fn probe_survivors(view: &ProcView, token: &str) -> Vec<i32> {
     let mut out = Vec::new();
     let mut zombies = Vec::new();
     let Ok(entries) = std::fs::read_dir("/proc") else {
@@ -155,17 +195,21 @@ fn probe_survivors(me: i32, token: &str) -> Vec<i32> {
         else {
             continue;
         };
-        if pid == me {
+        if pid == view.me {
             continue;
         }
         let Some((state, parent)) = state_and_parent(pid) else {
             continue;
         };
-        if parent == me && state == b'Z' {
+        if parent == view.me && state == b'Z' {
             // Zombies have no environment; an owned Child keeps its exit status.
-            zombies.push(pid);
+            if let Some(local) = view.local_pid(pid) {
+                zombies.push(local);
+            }
         } else if has_token(pid, token) {
-            out.push(pid);
+            if let Some(local) = view.local_pid(pid) {
+                out.push(local);
+            }
         }
     }
     super::children::reap_zombies(&zombies);

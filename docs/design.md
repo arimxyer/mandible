@@ -1287,8 +1287,10 @@ allowlist below.
    output.
 
    Full-PATH containment mounts `/proc` for its new PID namespace with
-   `unshare --mount-proc`. Without that mount, `/proc` exposes host PIDs,
-   which cannot identify or signal children using namespace-relative PIDs.
+   `unshare --mount-proc`. Without that mount, `/proc` exposes host PIDs.
+   Linux cleanup translates those IDs through `NSpid` when an external
+   caller supplies a PID namespace without a matching `/proc` mount.
+   Signals and waits always use IDs visible in mandible's own PID namespace.
    The launcher uses `--kill-child=KILL`, so its death also ends namespace PID 1.
 
 6. **Sanitized environment, and a new session.** Clear `LESS`; set (not
