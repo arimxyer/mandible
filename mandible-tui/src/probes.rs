@@ -92,6 +92,8 @@ pub struct Probes {
     total: usize,
     clock: u64,
     budget: usize,
+    /// The background read limit, set only when it refused a command.
+    pub walk_limit: Option<usize>,
 }
 
 impl Probes {
@@ -102,6 +104,7 @@ impl Probes {
             total: 0,
             clock: 0,
             budget,
+            walk_limit: None,
         }
     }
 
@@ -109,6 +112,7 @@ impl Probes {
     pub fn reset(&mut self) {
         self.map.clear();
         self.total = 0;
+        self.walk_limit = None;
     }
 
     /// `path` is waiting in the queue. A result it already has is kept
@@ -346,8 +350,10 @@ mod tests {
         let mut probes = Probes::new(KEPT_BUDGET_BYTES);
         probes.queued(p("a"));
         probes.finish(p("b"), Outcome::Parsed, none());
+        probes.walk_limit = Some(4096);
         probes.reset();
         assert!(probes.get(&p("a")).is_none() && probes.get(&p("b")).is_none());
         assert_eq!(probes.kept_bytes(), 0);
+        assert_eq!(probes.walk_limit, None);
     }
 }

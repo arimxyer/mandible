@@ -2825,6 +2825,12 @@ findable, and how a match is shown in context.
     the first time, the bar's title counts them: `search · names · reading
     12 commands`. Search holds only what has been read (§5.2), so a query
     with no match then may find one when the reading ends.
+    If the background walk refuses a command at its 4096-command limit,
+    the bar shows ` · some commands not read (limit 4096)` after first
+    reads finish. This note appears only while a query is typed.
+    The no-match notice adds `Some commands were not read; open them to search them.`
+    The limit applies only to background reads; opening a command still reads it.
+    A new extraction clears the limit note and starts a fresh budget.
 
 **Why.** Revision 1 folded flag names into the parent command's
 haystack, so searching `--squash` selected `git rebase` rather than the

@@ -117,6 +117,10 @@ impl Warmer {
 
     /// [`Self::new`] over a pool of `threads`, clamped to `[2, 8]`.
     pub fn with_threads(threads: usize) -> Warmer {
+        Self::with_budget(threads, MAX_WARMED_NODES)
+    }
+
+    pub(crate) fn with_budget(threads: usize, walk_budget: usize) -> Warmer {
         let threads = threads.clamp(2, 8);
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
@@ -128,7 +132,7 @@ impl Warmer {
         Warmer {
             pool,
             shared: Arc::new(Shared {
-                queue: Mutex::new(Queue::new(threads, MAX_WARMED_NODES)),
+                queue: Mutex::new(Queue::new(threads, walk_budget)),
                 cancelled: AtomicBool::new(false),
                 generation: AtomicUsize::new(0),
                 tx,
@@ -187,6 +191,11 @@ impl Warmer {
     /// The paths a worker has started on since the last call.
     pub fn drain_started(&self) -> Vec<Vec<String>> {
         self.started_rx.try_iter().collect()
+    }
+
+    /// The walk's budget, only after it refused a command at that budget.
+    pub fn walk_limit(&self) -> Option<usize> {
+        lock(&self.shared.queue).walk_limit()
     }
 
     /// Signal in-flight and not-yet-started jobs to skip their work on

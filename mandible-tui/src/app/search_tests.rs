@@ -95,7 +95,11 @@ pub(super) fn command_page(app: &mut App) {
 }
 
 fn screen(app: &App) -> String {
-    let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+    screen_width(app, 100)
+}
+
+fn screen_width(app: &App, width: u16) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, 30)).unwrap();
     terminal.draw(|f| crate::render::render(f, app)).unwrap();
     let buf = terminal.backend().buffer().clone();
     (0..buf.area.height)
@@ -643,6 +647,42 @@ fn the_bar_counts_the_commands_still_being_read_while_a_query_is_typed() {
     assert!(!screen(&app).contains("reading"), "no query, no note");
     type_query(&mut app, "zz");
     assert!(screen(&app).contains("search · names · reading 2 commands"));
+}
+
+#[test]
+fn a_capped_walk_warns_in_the_bar_and_the_no_match_notice() {
+    let mut app = App::new("tools".to_string(), grep_like());
+    app.probes.walk_limit = Some(4096);
+    app.focus_search();
+    assert!(!screen(&app).contains("not read"), "no query, no note");
+    type_query(&mut app, "zz");
+    assert!(app.no_match());
+    let rendered = screen_width(&app, 120);
+    assert!(
+        rendered.contains("some commands not read (limit 4096)"),
+        "{rendered}"
+    );
+    assert!(
+        rendered.contains("Some commands were not read; open them to search them."),
+        "{rendered}"
+    );
+    let narrow = screen(&app);
+    assert!(
+        narrow.contains("Some commands were not read; open them to"),
+        "{narrow}"
+    );
+    assert!(narrow.contains("search them."), "{narrow}");
+
+    app.mark_pending(vec!["tools".to_string(), "grep".to_string()]);
+    let rendered = screen(&app);
+    assert!(rendered.contains("reading 1 command"), "{rendered}");
+    assert!(!rendered.contains("limit 4096"), "{rendered}");
+    app.clear_pending(&["tools".to_string(), "grep".to_string()]);
+    assert!(screen(&app).contains("some commands not read (limit 4096)"));
+
+    app.probes.reset();
+    let rendered = screen(&app);
+    assert!(!rendered.contains("not read"), "{rendered}");
 }
 
 #[test]

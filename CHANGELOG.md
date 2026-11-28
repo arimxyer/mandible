@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - mandible opens inline, below the prompt, in half the terminal by default; `f` switches to the full screen and back, `--fullscreen` or `[ui] start = "fullscreen"` opens full-screen, and `--height` or `[ui] height` sets the inline rows as a count or a percentage.
 - While commands are still being read, the search bar counts them (`search · names · reading 12 commands`), so a query that finds nothing yet is not taken as an answer.
+- Search warns when the background reader refuses commands at its 4096-command limit; opening those commands still reads them.
 - Documented flags, positionals, modifiers, and environment variables have collapsible tree sections and single-item detail pages with their recorded metadata.
 - Both panes mark hidden rows on their borders, including search results; `--no-mouse` or `[ui] mouse = false` disables mouse capture and input in both screen modes.
 

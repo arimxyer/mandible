@@ -129,6 +129,7 @@ pub struct Queue<J> {
     walk_active: usize,
     walk_budget: usize,
     walk_spent: usize,
+    walk_limited: bool,
 }
 
 impl<J> Queue<J> {
@@ -147,6 +148,7 @@ impl<J> Queue<J> {
             walk_active: 0,
             walk_budget,
             walk_spent: 0,
+            walk_limited: false,
         }
     }
 
@@ -177,6 +179,7 @@ impl<J> Queue<J> {
             return Answer::of(Decision::Done);
         }
         if req.urgency == Urgency::Walk && self.walk_spent >= self.walk_budget {
+            self.walk_limited = true;
             return Answer::of(Decision::Refused);
         }
         let Some(job) = make() else {
@@ -301,6 +304,11 @@ impl<J> Queue<J> {
         }
     }
 
+    /// The walk's budget, only after it refused a command at that budget.
+    pub fn walk_limit(&self) -> Option<usize> {
+        self.walk_limited.then_some(self.walk_budget)
+    }
+
     #[cfg(test)]
     fn is_running(&self, path: &[String]) -> bool {
         self.running.contains_key(path)
@@ -316,6 +324,7 @@ impl<J> Queue<J> {
         self.running.clear();
         self.done.clear();
         self.walk_spent = 0;
+        self.walk_limited = false;
     }
 
     /// Drop whatever is waiting, for quitting.

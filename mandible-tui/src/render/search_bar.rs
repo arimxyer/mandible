@@ -70,14 +70,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(Paragraph::new(Line::from(spans)), inner);
 }
 
-/// ` · reading N commands` while a query is typed and commands it cannot
-/// search yet are still being read (docs/design.md §10 rule 17).
+/// First reads take priority over the walk-limit note (docs/design.md §10 rule 17).
 fn reading_note(app: &App) -> String {
     if app.search_query.trim().is_empty() {
         return String::new();
     }
     match app.probes.first_reads() {
-        0 => String::new(),
+        0 => app.probes.walk_limit.map_or_else(String::new, |limit| {
+            format!(" {} some commands not read (limit {limit})", app.glyphs.dot)
+        }),
         1 => format!(" {} reading 1 command", app.glyphs.dot),
         n => format!(" {} reading {n} commands", app.glyphs.dot),
     }
