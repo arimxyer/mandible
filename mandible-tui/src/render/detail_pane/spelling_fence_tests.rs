@@ -26,6 +26,8 @@ fn drawn_spellings(entity: &Entity) -> Vec<String> {
     for (n, part) in parts.iter().enumerate() {
         let ends: Vec<&str> = part.split(" ... ").collect();
         for (m, end) in ends.iter().enumerate() {
+            // `[!]` is drawn notation with no search form (design §4, S-254).
+            let end = end.strip_prefix("[!] ").unwrap_or(end);
             let mut forms = vec![end.to_string()];
             if end.contains("[no-]") {
                 forms = vec![end.replace("[no-]", ""), end.replace("[no-]", "no-")];
