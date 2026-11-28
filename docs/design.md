@@ -2261,8 +2261,12 @@ sections.
    `0|1`, `[no|yes]`, `{auto|manual}`). Such a spec is the entity's
    `choices`, and the placeholder is the muted mark `{…}`, which takes the
    optional brackets like a name (`--color[={…}]`). A capitalised word
-   (`VG|Tag`) is a placeholder and stays as written. A name the tool wrote
-   (`--color=WHEN`) is kept. A positional named by a braced alternation
+   (`VG|Tag`) is a placeholder and stays as written.
+   Without explicit choices, an input marker (`given`, `specified`, `named`)
+   immediately before a common value-type noun preserves a flag's alternation
+   as its value name (S-253). The noun must also occur in that alternation.
+   A name the tool wrote (`--color=WHEN`) is kept.
+   A positional named by a braced alternation
    (`{auto|manual}`) draws `{…}` too, with `...` when repeatable, and keeps
    the tool's text as its name for search and copy. A bare `device|file`
    operand names kinds of argument, so it stays as written.

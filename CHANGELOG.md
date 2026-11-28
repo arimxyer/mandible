@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- [S-253] Value kinds stay as placeholders when the description identifies caller input, including `claude --cloud` and `pkg-config`/`pkgconf --personality`; literal alternation choices remain unchanged.
 - The mouse wheel scrolls the commands pane all the way down instead of stopping where the selection would leave the screen, and each wheel step moves 3 rows or lines in either pane.
 - Collapsing an item section after wheel scrolling keeps mouse clicks aligned with the visible rows.
 
