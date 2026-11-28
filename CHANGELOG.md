@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Search jumps to a flag whose name matches before one that matches only in its description, in both modes: `context` in grep lands on `--context`, not `--before-context`, and a word typed without dashes counts as an exact name (`squash` for `--squash`).
 - Search shows flat ranked results with command-path context; `s` changes result order, Enter reveals the exact tree row, and Esc restores the cursor from before search.
+- Wide search suggests the target spelling for description-only hits, explains metadata-only results with muted field tags, and underlines query words throughout single-item documents.
 
 ### Fixed
 

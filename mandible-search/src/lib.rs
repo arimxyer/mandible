@@ -22,6 +22,9 @@
 
 use mandible_core::{CommandNode, Entity, EntityKind, NodeRef, Spelling};
 
+mod fields;
+pub use fields::{command_match_tag, entity_match_tag};
+
 /// One indexed item: a command or an entity (flag, positional, modifier, or
 /// environment variable), addressable via its [`NodeRef`].
 #[derive(Debug, Clone)]
@@ -249,25 +252,13 @@ pub fn command_forms(node: &CommandNode) -> Vec<String> {
 }
 
 fn push_node(entries: &mut Vec<Entry>, node: &CommandNode, path: Vec<String>) {
-    let mut haystack = node.name.clone();
-    for alias in &node.aliases {
-        haystack.push(' ');
-        haystack.push_str(alias);
-    }
-    if let Some(summary) = &node.summary {
-        haystack.push(' ');
-        haystack.push_str(summary.as_str());
-    }
-    for text in node
-        .description
-        .iter()
-        .chain(&node.usage)
-        .chain(node.examples.iter().map(|example| &example.text))
-        .chain(&node.unparsed)
-    {
-        haystack.push(' ');
-        haystack.push_str(text.as_str());
-    }
+    let mut haystack = String::new();
+    fields::command_fields(node, |_, text| {
+        if !haystack.is_empty() {
+            haystack.push(' ');
+        }
+        haystack.push_str(text);
+    });
     entries.push(Entry {
         node_ref: NodeRef::Command(path.clone()),
         primary_name: node.name.clone(),
@@ -316,65 +307,10 @@ pub fn entity_matches(entity: &Entity, query: &str, wide: bool) -> bool {
 
 fn entity_haystack(entity: &Entity, wide: bool) -> String {
     let mut haystack = String::new();
-    for form in entity_forms(entity) {
-        haystack.push_str(&form);
-        haystack.push(' ');
-    }
-    if !wide {
-        return haystack.to_lowercase();
-    }
-    if let Some(v) = &entity.value_name {
-        haystack.push_str(v);
-        haystack.push(' ');
-    }
-    if let Some(v) = entity.value_text() {
-        haystack.push_str(&v);
-        haystack.push(' ');
-    } else if entity.kind == EntityKind::Flag && entity.value_kind == mandible_core::ValueKind::None
-    {
-        haystack.push_str("none (a switch) ");
-    }
-    // Single-item field values and the page's annotations share this
-    // haystack; name-mode matching returns above (spec §10 rule 2).
-    for choice in &entity.choices {
-        haystack.push_str(&choice.name);
-        haystack.push(' ');
-        if let Some(description) = &choice.description {
-            haystack.push_str(description.as_str());
-            haystack.push(' ');
-        }
-    }
-    for text in [
-        entity.description.as_ref().map(|text| text.as_str()),
-        entity.default.as_ref().map(|text| text.as_str()),
-        entity.env_var.as_deref(),
-        entity.group.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
+    fields::entity_fields(entity, wide, |_, text| {
         haystack.push_str(text);
         haystack.push(' ');
-    }
-    if entity.required {
-        haystack.push_str("required yes ");
-    }
-    if entity.repeatable {
-        haystack.push_str("repeatable yes ");
-    }
-    if let Some(reason) = &entity.deprecated {
-        haystack.push_str("deprecated ");
-        haystack.push_str(if reason.as_str().is_empty() {
-            "yes"
-        } else {
-            reason.as_str()
-        });
-        haystack.push(' ');
-    }
-    for source in &entity.provenance.sources {
-        haystack.push_str(&source.label());
-        haystack.push(' ');
-    }
+    });
     haystack.to_lowercase()
 }
 

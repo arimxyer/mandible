@@ -2785,6 +2785,11 @@ findable, and how a match is shown in context.
 13. Result command paths and summaries are muted.
     Entity names are accent; command names are bold.
     Matched letters in paths and names are underlined with `substring_indices`.
+    When query words occur outside names and summaries, a muted field tag replaces the summary.
+    Tags name the matching metadata value, or say `in description`, `in usage`, `in example`, or `in page text`.
+    Tags share the summary's width slot and drop before names.
+    Single-item documents underline every query-word occurrence in names, forms, descriptions, and metadata values.
+    Without retained search marks, single-item documents have no search underlines.
     Selection uses the selection bar (§9.2).
     Ordinary tree rows have no search-hit bold style.
     Command pages retain matching-entity margin bars and spelling underlines.
@@ -2804,10 +2809,12 @@ findable, and how a match is shown in context.
     take you, which is the first jump target's best spelling (or a
     command's name). When that spelling continues the input, ignoring
     case, the rest of it is shown inline: `--sq` shows `uash`. Otherwise,
-    when the match is in the middle of the spelling or the query has
-    several words, the suggestion is `   → <spelling>` (`   -> ` in the
-    ASCII glyph set): `/math` shows `→ --name-math-flag` and `cherry pick`
-    shows `→ cherry-pick`. Nothing shows when the spelling is the input.
+    when the match is in the middle of the spelling, outside its names,
+    or the query has several words, the suggestion is `   → <spelling>`
+    (`   -> ` in the ASCII glyph set): `/math` shows `→ --name-math-flag`
+    and `cherry pick` shows `→ cherry-pick`.
+    A hit outside its names uses the first word's best name tier, then document order.
+    Nothing shows when the spelling is the input.
     When nothing matches, the suggestion is `   → <name>`, where the name
     is the command name or entity spelling with the fewest edits from the
     whole input, at most 2 whatever the length of the input. Among names

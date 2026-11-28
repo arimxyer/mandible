@@ -34,6 +34,32 @@ fn shown(app: &App) -> Option<String> {
 }
 
 #[test]
+fn description_only_hit_suggests_its_target_and_tab_accepts_it() {
+    let mut root = cmd("tool");
+    let mut item = Entity::flag_long("output", prov());
+    item.description = Some(mandible_core::Text::sanitize("Write compressed data"));
+    root.entities.push(item);
+    let mut app = App::new("tool".into(), root);
+    app.focus_search();
+    app.cycle_search_mode();
+    type_query(&mut app, "compressed");
+    let mut terminal = Terminal::new(TestBackend::new(110, 32)).unwrap();
+    terminal.draw(|f| crate::render::render(f, &app)).unwrap();
+    let text: String = terminal
+        .backend()
+        .buffer()
+        .content
+        .iter()
+        .map(|c| c.symbol())
+        .collect();
+    assert!(text.contains("compressed   → --output"), "{text}");
+    app.accept_ghost();
+    settle(&mut app);
+    assert_eq!(app.search_query, "--output");
+    assert_eq!(app.selected_flag, Some(FlagKey::Long("output".into())));
+}
+
+#[test]
 fn the_rest_of_the_spelling_the_cursor_lands_on_is_suggested() {
     let app = typing(git(), "--sq");
     assert_eq!(shown(&app).as_deref(), Some("uash"));

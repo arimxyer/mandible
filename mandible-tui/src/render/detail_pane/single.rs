@@ -25,26 +25,41 @@ fn field(lines: &mut Vec<Line<'static>>, label: &str, value: &str, width: usize,
         label.to_string(),
         style::muted(app.palette).add_modifier(ratatui::style::Modifier::BOLD),
     ));
-    lines.extend(
-        wrap_description(&defensive_single_line(value), width)
-            .into_iter()
-            .map(Line::from),
-    );
+    let value = defensive_single_line(value);
+    lines.extend(marked_lines(
+        &value,
+        wrap_description(&value, width),
+        Style::default(),
+        app,
+    ));
+}
+
+fn marked_lines(text: &str, wrapped: Vec<String>, style: Style, app: &App) -> Vec<Line<'static>> {
+    let mut lines: Vec<_> = wrapped
+        .into_iter()
+        .map(|s| Line::styled(s, style))
+        .collect();
+    search_marks::underline_wrapped(&mut lines, text, &app.hit_marks().query);
+    lines
 }
 
 fn build_lines(entity: &Entity, width: usize, app: &App) -> Vec<Line<'static>> {
     let bold = ratatui::style::Modifier::BOLD;
-    let mut lines: Vec<Line<'static>> = wrap_words(&entity_name_spec(entity), width)
-        .into_iter()
-        .map(|s| Line::styled(s, style::accent(app.palette).add_modifier(bold)))
-        .collect();
+    let name = entity_name_spec(entity);
+    let mut lines = marked_lines(
+        &name,
+        wrap_words(&name, width),
+        style::accent(app.palette).add_modifier(bold),
+        app,
+    );
     if let Some(description) = &entity.description {
         lines.push(Line::default());
-        lines.extend(
-            wrap_description(description.as_str(), width)
-                .into_iter()
-                .map(Line::from),
-        );
+        lines.extend(marked_lines(
+            description.as_str(),
+            wrap_description(description.as_str(), width),
+            Style::default(),
+            app,
+        ));
     }
     let forms = entity
         .spellings
@@ -116,6 +131,93 @@ mod tests {
     use super::*;
     use mandible_core::{Provenance, Source, Text};
     use ratatui::{backend::TestBackend, Terminal};
+
+    #[test]
+    fn long_search_words_stay_underlined_across_wrapped_lines() {
+        let mut root = CommandNode::new("tool", Provenance::default());
+        let mut item = Entity::flag_long("output", Provenance::default());
+        item.description = Some(Text::sanitize("résolutionrésolution"));
+        root.entities.push(item);
+        let mut app = App::new("tool".into(), root);
+        app.focus_search();
+        app.cycle_search_mode();
+        for c in "résolution".chars() {
+            app.search_input_char(c);
+        }
+        app.flush_search_index();
+        app.ensure_rows_fresh();
+        let mut terminal = Terminal::new(TestBackend::new(6, 30)).unwrap();
+        terminal
+            .draw(|f| render(f, f.area(), &app, &app.root.entities[0]))
+            .unwrap();
+        let buf = terminal.backend().buffer();
+        for y in 3..7 {
+            for x in 0..6 {
+                let cell = &buf[(x, y)];
+                if cell.symbol() != " " {
+                    assert!(
+                        cell.modifier.contains(ratatui::style::Modifier::UNDERLINED),
+                        "unmarked {} at {x},{y}",
+                        cell.symbol()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn active_search_underlines_every_word_in_single_item_fields() {
+        let mut root = CommandNode::new("tool", Provenance::default());
+        let mut item = Entity::flag_long("tone-tone", Provenance::default());
+        item.description = Some(Text::sanitize("Tone blue tone BLUE."));
+        item.value_name = Some("BLUE".into());
+        item.value_kind = mandible_core::ValueKind::Required;
+        item.default = Some(Text::sanitize("blue"));
+        item.env_var = Some("TONE_BLUE".into());
+        item.choices.push(mandible_core::Choice {
+            name: "blue".into(),
+            description: Some(Text::sanitize("Tone blue")),
+        });
+        root.entities.push(item);
+        let mut app = App::new("tool".into(), root);
+        app.focus_search();
+        app.cycle_search_mode();
+        for c in "tone blue".chars() {
+            app.search_input_char(c);
+        }
+        app.flush_search_index();
+        app.ensure_rows_fresh();
+        let entity = &app.root.entities[0];
+        let mut terminal = Terminal::new(TestBackend::new(80, 40)).unwrap();
+        terminal
+            .draw(|f| render(f, f.area(), &app, entity))
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        let mut occurrences = 0;
+        for y in 0..40 {
+            let text: String = (0..80).map(|x| buffer[(x, y)].symbol()).collect();
+            for i in mandible_search::substring_indices(&text, "tone blue") {
+                occurrences += 1;
+                assert!(
+                    buffer[(i as u16, y)]
+                        .modifier
+                        .contains(ratatui::style::Modifier::UNDERLINED),
+                    "unmarked match in {text}"
+                );
+            }
+        }
+        assert!(occurrences > 40);
+        app.cancel_search();
+        terminal
+            .draw(|f| render(f, f.area(), &app, &app.root.entities[0]))
+            .unwrap();
+        assert!(terminal
+            .backend()
+            .buffer()
+            .content
+            .iter()
+            .all(|c| !c.modifier.contains(ratatui::style::Modifier::UNDERLINED)));
+    }
 
     #[test]
     fn item_row_renders_its_own_metadata_and_breadcrumb() {

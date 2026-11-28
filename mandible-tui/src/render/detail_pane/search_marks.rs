@@ -149,6 +149,31 @@ fn find_spelling(texts: &[Vec<char>], name: &str) -> Option<(usize, usize)> {
     None
 }
 
+/// Preserve query underlines when wrapping splits a word across lines.
+pub(super) fn underline_wrapped(lines: &mut [Line<'static>], text: &str, query: &str) {
+    if query.trim().is_empty() {
+        return;
+    }
+    let indices = mandible_search::substring_indices(text, query);
+    if indices.is_empty() {
+        return;
+    }
+    let mut source = text.chars().enumerate().filter(|(_, c)| !c.is_whitespace());
+    for line in lines {
+        let mut underline = BTreeSet::new();
+        let chars = line.spans.iter().flat_map(|s| s.content.chars());
+        for (at, _) in chars.enumerate().filter(|(_, c)| !c.is_whitespace()) {
+            let Some((i, _)) = source.next() else {
+                continue;
+            };
+            if indices.binary_search(&(i as u32)).is_ok() {
+                underline.insert(at);
+            }
+        }
+        restyle(line, &underline);
+    }
+}
+
 /// Underline the chars of `line` at `underline`.
 fn restyle(line: &mut Line<'static>, underline: &BTreeSet<usize>) {
     let mut out: Vec<Span<'static>> = Vec::new();
