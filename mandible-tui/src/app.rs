@@ -365,6 +365,8 @@ pub struct App {
     pub start_screen: mandible_core::config::ScreenMode,
     /// The inline area's rows, from `[ui] height` or `--height`.
     pub inline_height: mandible_core::config::Height,
+    /// Capture and handle mouse input, from `[ui] mouse` or `--no-mouse`.
+    pub mouse_enabled: bool,
     /// `Some` for the duration of one tool's session inside `mandible
     /// --review`, `None` in the ordinary `mandible <tool>` path. Carries the
     /// tool's stratum, pre-tag suggestions, and sample progress for the
@@ -504,6 +506,7 @@ impl App {
             print_selection: false,
             start_screen: mandible_core::config::ScreenMode::default(),
             inline_height: mandible_core::config::Height::default(),
+            mouse_enabled: true,
             review: None,
             requested_path: None,
             sorts: crate::sort::Sorts::default(),

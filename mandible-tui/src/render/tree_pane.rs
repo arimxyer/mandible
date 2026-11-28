@@ -65,7 +65,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     } else {
         title
     };
-    let budget = usize::from(area.width.saturating_sub(2));
+    let budget = usize::from(area.width.saturating_sub(fit::TITLE_CLEARANCE));
     let tail = crate::sort::tree_indicator(app.sorts.tree, app.glyphs)
         .map(|tag| format!(" {} {tag} ", app.glyphs.dot))
         .filter(|_| !app.showing_results())
@@ -108,6 +108,26 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
 
     let paragraph = Paragraph::new(lines);
     frame.render_widget(paragraph, inner);
+    let set = style::border_set(app.glyphs);
+    for (hidden, which, rule) in [
+        (scroll > 0, fit::Marker::Up, set.horizontal_top),
+        (
+            scroll < max_scroll,
+            fit::Marker::Down,
+            set.horizontal_bottom,
+        ),
+    ] {
+        if hidden {
+            fit::draw_vertical_marker(
+                frame.buffer_mut(),
+                area,
+                &app.glyphs,
+                which,
+                border_style,
+                rule,
+            );
+        }
+    }
 }
 
 /// The no-match line, with the one-column padding the detail pane's block

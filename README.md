@@ -195,6 +195,7 @@ description_preview = true   # false shows long descriptions in full, in place
 ascii = false                # ASCII glyphs instead of Unicode
 start = "inline"             # "inline" below the prompt, or "fullscreen"; `f` switches
 height = "50%"               # inline rows: a count like 20, or a percentage
+mouse = true                 # false keeps native terminal scrolling and text selection
 
 [sort]                       # where `s` starts
 flags = "tool"               # "tool", "az-sections" or "az"
@@ -203,6 +204,9 @@ commands = "tool"            # "tool" or "az"
 [colors]
 theme = "default"
 ```
+
+`--no-mouse` overrides `[ui] mouse` in both screen modes.
+The `f` key preserves this choice, and keyboard controls stay the same.
 
 Themes: `default`, `light`, `high-contrast`, `gruvbox-style`, `nord-style`,
 `dracula-style`, `catppuccin-style`, `none` (no colour) and `custom`. With `custom`,

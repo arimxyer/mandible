@@ -130,19 +130,18 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// Enter raw mode and mouse capture on `sink` and open in `mode`. Inline
-    /// opens full-screen instead when the terminal does not report its
-    /// cursor, and [`Screen::take_notice`] says so. A failed open turns raw
-    /// mode off again.
-    pub fn open(sink: Sink, mode: ScreenMode, height: Height) -> io::Result<Screen> {
+    /// Enter raw mode and optional mouse capture on `sink`, then open in `mode`.
+    /// Inline falls back to full-screen without a cursor reply.
+    /// [`Screen::take_notice`] reports that fallback. Failed opens restore raw mode.
+    pub fn open(sink: Sink, mode: ScreenMode, height: Height, mouse: bool) -> io::Result<Screen> {
         enable_raw_mode()?;
-        Self::start(sink, mode, height).inspect_err(|_| {
+        Self::start(sink, mode, height, mouse).inspect_err(|_| {
             let _ = execute!(sink.writer(), DisableMouseCapture, LeaveAlternateScreen);
             let _ = disable_raw_mode();
         })
     }
 
-    fn start(sink: Sink, mode: ScreenMode, height: Height) -> io::Result<Screen> {
+    fn start(sink: Sink, mode: ScreenMode, height: Height, mouse: bool) -> io::Result<Screen> {
         let size = terminal_size()?;
         let (mode, inline, notice) = match mode {
             ScreenMode::Fullscreen => (mode, None, None),
@@ -159,7 +158,9 @@ impl Screen {
         if mode == ScreenMode::Fullscreen {
             execute!(writer, EnterAlternateScreen)?;
         }
-        execute!(writer, EnableMouseCapture)?;
+        if mouse {
+            execute!(writer, EnableMouseCapture)?;
+        }
         let viewport = Viewport::Fixed(area_for(mode, inline, size));
         let mut term =
             Terminal::with_options(CrosstermBackend::new(writer), TerminalOptions { viewport })?;

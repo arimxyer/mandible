@@ -292,11 +292,17 @@ fn a_token_wider_than_the_pane_hard_breaks_in_wrapped_text() {
 fn hidden_rows_are_marked_on_the_border() {
     let (_, node) = nodes().remove(1);
     let mut app = app_for(&node, true, Focus::Detail, false);
+    let rect = layout::compute(Rect::new(0, 0, 100, 12), app.focus)
+        .detail
+        .unwrap();
     // Search 3 rows, body 8 (borders at rows 3 and 10), status 1.
     let edges = |a: &App| {
         draw(a, 100, 12);
         let b = draw(a, 100, 12);
-        (row_text(&b, 3, 0, 100), row_text(&b, 10, 0, 100))
+        (
+            row_text(&b, rect.y, rect.x, rect.right()),
+            row_text(&b, rect.bottom() - 1, rect.x, rect.right()),
+        )
     };
     let (top, bottom) = edges(&app);
     assert!(bottom.contains('▼') && !top.contains('▲'));
@@ -304,7 +310,11 @@ fn hidden_rows_are_marked_on_the_border() {
     let (top, bottom) = edges(&app);
     let col = |s: &str, c: char| s.chars().position(|x| x == c);
     assert_eq!(col(&top, '▲'), col(&bottom, '▼'), "same column");
-    assert_eq!(col(&top, '▲'), Some(97), "one rule cell in from the corner");
+    assert_eq!(
+        col(&top, '▲'),
+        Some(usize::from(rect.width) - 3),
+        "one rule cell in from the corner"
+    );
     assert!(!top.contains("more") && !bottom.contains("more"));
     app.glyphs = crate::glyphs::ASCII;
     let (top, bottom) = edges(&app);

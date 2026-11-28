@@ -179,7 +179,7 @@ fn copy_text_for_selection(app: &App) -> Option<String> {
 /// is hit when `col == 2*depth`"), which is what makes this arithmetic
 /// rather than guesswork.
 pub fn handle_mouse(app: &mut App, mouse: MouseEvent, regions: &Regions) -> Option<Effect> {
-    if regions.too_small {
+    if !app.mouse_enabled || regions.too_small {
         return None;
     }
     match mouse.kind {

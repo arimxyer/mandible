@@ -24,6 +24,7 @@ fn the_defaults_are_the_documented_ones() {
     assert!(!c.ui.horizontal_scroll);
     assert!(c.ui.description_preview);
     assert!(!c.ui.ascii);
+    assert!(c.ui.mouse);
     assert_eq!(c.sort.flags, FlagSort::Tool);
     assert_eq!(c.sort.commands, CommandSort::Tool);
     assert_eq!(c.colors.theme, Theme::Default);
@@ -496,4 +497,17 @@ fn start_and_height_read_a_mode_and_rows_or_a_percentage() {
         assert_eq!(loaded.config.ui, UiConfig::default(), "{bad}");
         assert_eq!(loaded.problems.len(), 1, "{bad}");
     }
+}
+
+#[test]
+fn mouse_accepts_booleans_and_rejects_other_values() {
+    for mouse in [true, false] {
+        let loaded = parse(&format!("[ui]\nmouse = {mouse}\n"));
+        assert!(loaded.problems.is_empty());
+        assert_eq!(loaded.config.ui.mouse, mouse);
+    }
+    let loaded = parse("[ui]\nmouse = \"false\"\nraw_view = true\n");
+    assert!(loaded.config.ui.mouse);
+    assert!(loaded.config.ui.raw_view);
+    assert_eq!(texts(&loaded), ["line 2: bad value for mouse, ignored"]);
 }
