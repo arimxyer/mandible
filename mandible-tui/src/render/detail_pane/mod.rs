@@ -47,7 +47,7 @@ pub(crate) use page_order::page_positions;
 pub use page_text::page_text;
 pub(crate) use reflow::ReflowAnchor;
 use reflow::*;
-pub(crate) use row_target::{entity_at, first_row_with_key};
+pub(crate) use row_target::{entity_at, first_row_with_key, item_name, item_sections};
 use search_marks::*;
 use section_plan::*;
 use sort_hold::*;
@@ -3601,7 +3601,7 @@ mod tests {
         root.subcommands.push(r);
 
         let mut app = App::new("ar".to_string(), root);
-        app.selected = 1; // the "r" row, directly under the already-expanded root
+        app.select_index(app.rows().iter().position(|row| row.name == "r").unwrap());
 
         let backend = TestBackend::new(80, 24);
         let mut terminal = Terminal::new(backend).unwrap();

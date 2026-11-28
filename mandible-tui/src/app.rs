@@ -131,6 +131,7 @@ pub struct App {
     pub root: crate::tree_store::TreeStore,
     /// Paths the user has explicitly expanded.
     expanded: HashSet<Vec<String>>,
+    headings: crate::tree::HeadingState,
     /// Where each command's probe stands and what came of it (spec §5.2
     /// step 3). Drives the spinner row (spec §9) and the page notices.
     /// Written by the caller (the binary's event loop), which owns the
@@ -446,6 +447,7 @@ impl App {
             tool,
             root: crate::tree_store::TreeStore::new(root),
             expanded,
+            headings: crate::tree::HeadingState::new(),
             probes: crate::probes::Probes::new(crate::probes::KEPT_BUDGET_BYTES),
             rows: Vec::new(),
             dirty: true,
@@ -529,6 +531,7 @@ impl App {
         if !self.dirty {
             return;
         }
+        let target = self.selected_target();
         // `compute_matching_paths` below reads the index, and key handlers
         // call this method directly rather than going through the event
         // loop, so give the same throttle a chance to run here instead of
@@ -562,9 +565,14 @@ impl App {
             matching_paths.as_ref(),
             &self.probes,
             self.sorts.tree,
+            &self.headings,
+            self.sorts.detail,
         );
         if self.selected >= self.rows.len() {
             self.selected = self.rows.len().saturating_sub(1);
+        }
+        if hits.is_none() {
+            self.restore_target(target);
         }
         self.jump_to_first_match(hits.as_deref());
         self.dirty = false;
@@ -622,8 +630,17 @@ impl App {
             return;
         };
         let was = self.selected_target();
-        let build =
-            |app: &App| flatten(&app.root, &app.expanded, None, &app.probes, app.sorts.tree);
+        let build = |app: &App| {
+            flatten(
+                &app.root,
+                &app.expanded,
+                None,
+                &app.probes,
+                app.sorts.tree,
+                &app.headings,
+                app.sorts.detail,
+            )
+        };
         self.rows = build(self);
         if !self.rows.iter().any(|r| r.path == path) && resolve(&self.root, &path).is_some() {
             for depth in 1..path.len() {
@@ -925,6 +942,10 @@ impl App {
             return None;
         }
         let row = self.rows.get(self.selected)?;
+        if row.kind != crate::tree::RowKind::Command {
+            self.expand_heading();
+            return None;
+        }
         let needs_fill = !row.children_filled && !self.probes.in_flight(&row.path);
         let path = row.path.clone();
         // `needs_fill` is included deliberately: a node whose children
@@ -1104,6 +1125,9 @@ impl App {
     pub fn collapse_or_jump_to_parent(&mut self) {
         self.ensure_rows_fresh();
         if self.no_match {
+            return;
+        }
+        if self.navigate_item_parent() {
             return;
         }
         let was = self.selected_target();
@@ -1538,6 +1562,9 @@ impl App {
     /// showing as the stored one.
     fn leave_flag_target(&mut self) {
         self.adopt_reflow_scroll();
+        if self.selected_entity().is_some() {
+            return;
+        }
         if self.selected_flag.take().is_some() {
             if let Some(shown) = self.flag_scroll_shown.take() {
                 self.detail_scroll = shown;
@@ -1755,6 +1782,8 @@ impl App {
 
 mod ghost;
 mod hit_marks;
+#[cfg(test)]
+mod item_tests;
 mod selection;
 mod settings_keys;
 mod sort_keys;

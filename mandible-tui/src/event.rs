@@ -178,12 +178,13 @@ fn handle_detail_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
     None
 }
 
-/// `y`: the selected flag's spelling if the detail pane has one implicitly
-/// focused (batch 1 keeps this simple — flag-level selection within the
-/// detail pane is a later refinement), otherwise the node's full command
-/// path (spec §2: "Copy: the selected flag's spelling, or the node's full
-/// command path").
+/// `y`: copy an item's typed spelling, or the command path.
 fn copy_text_for_selection(app: &App) -> Option<String> {
+    if let Some(entity) = app.selected_entity() {
+        return entity
+            .shell_spelling()
+            .or_else(|| entity.spellings.first().map(|s| s.typed()));
+    }
     app.selected_row().map(|row| row.path.join(" "))
 }
 
@@ -222,8 +223,7 @@ fn handle_click(app: &mut App, col: u16, row: u16, regions: &Regions) -> Option<
                 let depth = app.rows()[idx].depth;
                 let chevron_col = 2 * depth;
                 if app.rows()[idx].has_children && inner_col as usize == chevron_col {
-                    let path = app.rows()[idx].path.clone();
-                    return app.toggle_expand_path(&path).map(Effect::Fill);
+                    return app.toggle_expand_row(idx).map(Effect::Fill);
                 } else {
                     // `select_index` resets the detail pane itself, and
                     // only when the click actually landed on a different

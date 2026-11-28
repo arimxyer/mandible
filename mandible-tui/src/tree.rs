@@ -8,7 +8,10 @@
 
 use crate::probes::Probes;
 use mandible_core::CommandNode;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+mod sections;
+pub(crate) type HeadingState = HashMap<(Vec<String>, usize), bool>;
 
 /// A row's address within its owning command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -83,6 +86,8 @@ pub fn flatten(
     matching_paths: Option<&HashSet<Vec<String>>>,
     pending: &Probes,
     sorted: bool,
+    headings: &HeadingState,
+    detail_sort: crate::sort::DetailSort,
 ) -> Vec<TreeRow> {
     let mut out = Vec::new();
     let root_path = vec![root.name.clone()];
@@ -90,6 +95,8 @@ pub fn flatten(
         expanded,
         pending,
         sorted,
+        headings,
+        detail_sort,
     };
     match matching_paths {
         Some(matches) if !matches.is_empty() => {
@@ -105,6 +112,8 @@ struct Ctx<'a> {
     expanded: &'a HashSet<Vec<String>>,
     pending: &'a Probes,
     sorted: bool,
+    headings: &'a HeadingState,
+    detail_sort: crate::sort::DetailSort,
 }
 
 /// The subcommands of `node` in the order the pane lists them: the tool's
@@ -131,7 +140,7 @@ fn make_row(
         name: node.name.clone(),
         display_name: node.display_name.clone(),
         summary: node.summary.as_ref().map(|t| t.single_line()),
-        has_children: !node.subcommands.is_empty(),
+        has_children: !node.subcommands.is_empty() || !node.entities.is_empty(),
         expanded,
         children_filled: node.children_filled,
         pending,
@@ -150,6 +159,7 @@ fn push_plain(
     let is_pending = ctx.pending.in_flight(&path);
     out.push(make_row(node, path.clone(), depth, is_expanded, is_pending));
     if is_expanded {
+        sections::push(node, &path, depth + 1, ctx, out);
         for child in children_in_order(node, ctx.sorted) {
             let mut child_path = path.clone();
             child_path.push(child.name.clone());
@@ -237,7 +247,15 @@ mod tests {
     #[test]
     fn root_collapsed_shows_only_root() {
         let root = tree();
-        let rows = flatten(&root, &HashSet::new(), None, &Probes::new(0), false);
+        let rows = flatten(
+            &root,
+            &HashSet::new(),
+            None,
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].name, "git");
         assert!(rows[0].has_children);
@@ -249,7 +267,15 @@ mod tests {
         let root = tree();
         let mut expanded = HashSet::new();
         expanded.insert(vec!["git".to_string()]);
-        let rows = flatten(&root, &expanded, None, &Probes::new(0), false);
+        let rows = flatten(
+            &root,
+            &expanded,
+            None,
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         assert_eq!(rows.len(), 4); // git, add, rebase, stash
         assert_eq!(rows[1].name, "add");
         assert_eq!(rows[1].depth, 1);
@@ -263,7 +289,15 @@ mod tests {
         let mut expanded = HashSet::new();
         expanded.insert(vec!["git".to_string()]);
         expanded.insert(vec!["git".to_string(), "rebase".to_string()]);
-        let rows = flatten(&root, &expanded, None, &Probes::new(0), false);
+        let rows = flatten(
+            &root,
+            &expanded,
+            None,
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         // git, add, rebase, --onto-helper, stash
         assert_eq!(rows.len(), 5);
         assert_eq!(rows[3].name, "--onto-helper");
@@ -276,7 +310,15 @@ mod tests {
         // Nothing manually expanded, but a match on --onto-helper should
         // reveal git -> rebase -> --onto-helper.
         let m = matches(&[&["git", "rebase", "--onto-helper"]]);
-        let rows = flatten(&root, &HashSet::new(), Some(&m), &Probes::new(0), false);
+        let rows = flatten(
+            &root,
+            &HashSet::new(),
+            Some(&m),
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, vec!["git", "rebase", "--onto-helper"]);
     }
@@ -288,7 +330,15 @@ mod tests {
         // of its matched and got mapped to its parent path) should show
         // just git -> rebase, not its children.
         let m = matches(&[&["git", "rebase"]]);
-        let rows = flatten(&root, &HashSet::new(), Some(&m), &Probes::new(0), false);
+        let rows = flatten(
+            &root,
+            &HashSet::new(),
+            Some(&m),
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, vec!["git", "rebase"]);
     }
@@ -297,7 +347,15 @@ mod tests {
     fn filter_hides_non_matching_siblings() {
         let root = tree();
         let m = matches(&[&["git", "stash"]]);
-        let rows = flatten(&root, &HashSet::new(), Some(&m), &Probes::new(0), false);
+        let rows = flatten(
+            &root,
+            &HashSet::new(),
+            Some(&m),
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, vec!["git", "stash"]);
     }
@@ -308,8 +366,24 @@ mod tests {
         let mut expanded = HashSet::new();
         expanded.insert(vec!["git".to_string()]);
         let empty = HashSet::new();
-        let with_empty = flatten(&root, &expanded, Some(&empty), &Probes::new(0), false);
-        let without = flatten(&root, &expanded, None, &Probes::new(0), false);
+        let with_empty = flatten(
+            &root,
+            &expanded,
+            Some(&empty),
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
+        let without = flatten(
+            &root,
+            &expanded,
+            None,
+            &Probes::new(0),
+            false,
+            &HeadingState::new(),
+            crate::sort::DetailSort::Printed,
+        );
         assert_eq!(with_empty, without);
     }
 }

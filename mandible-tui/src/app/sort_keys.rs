@@ -24,7 +24,7 @@ impl App {
             return;
         }
         self.ensure_rows_fresh();
-        let was = self.selected_path();
+        let was = self.selected_target();
         self.sorts.tree = sorted;
         self.rebuild_in_place(was);
     }
@@ -35,14 +35,17 @@ impl App {
             return;
         }
         self.ensure_rows_fresh();
-        let was = self.selected_path();
+        let was = self.selected_target();
         self.sort_hold.hold();
         self.sorts.detail = sort;
         self.rebuild_in_place(was);
     }
 
     fn sort_detail(&mut self) {
-        if self.showing_verbatim() || self.selected_node().is_none_or(|n| n.same_as_ancestor) {
+        if self.selected_entity().is_some()
+            || self.showing_verbatim()
+            || self.selected_node().is_none_or(|n| n.same_as_ancestor)
+        {
             self.set_status("Nothing to sort in this view");
             return;
         }
@@ -51,17 +54,11 @@ impl App {
 
     /// Rebuild the rows and the ranking after a sort changed, leaving the
     /// selected command selected and in view and the search where it was.
-    fn rebuild_in_place(&mut self, was: Option<Vec<String>>) {
+    fn rebuild_in_place(&mut self, was: Option<super::selection::RowTarget>) {
         self.keep_jump = true;
         self.mark_dirty();
         self.ensure_rows_fresh();
         self.keep_jump = false;
-        if let Some(idx) = was
-            .as_ref()
-            .and_then(|path| self.rows.iter().position(|r| &r.path == path))
-        {
-            self.selected = idx;
-        }
-        self.follow_selection();
+        self.restore_target(was);
     }
 }

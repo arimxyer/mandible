@@ -21,3 +21,37 @@ pub(crate) fn entity_at(node: &CommandNode, id: RowId) -> Option<&Entity> {
     let (kind, ..) = LIST_SECTIONS.get(id.0)?;
     node.entities_of(*kind).nth(id.1)
 }
+
+/// The spelling drawn on a documented item's row.
+pub(crate) fn item_name(entity: &Entity) -> String {
+    super::entity_name_spec(entity)
+}
+
+type ItemSection<'a> = (usize, &'static str, Vec<(RowId, &'a Entity)>);
+
+/// Documented sections and their rows in the detail page's order.
+pub(crate) fn item_sections(
+    node: &CommandNode,
+    sort: crate::sort::DetailSort,
+) -> Vec<ItemSection<'_>> {
+    LIST_SECTIONS
+        .iter()
+        .enumerate()
+        .filter_map(|(section, &(kind, label, _))| {
+            let entities: Vec<_> = node.entities_of(kind).collect();
+            if entities.is_empty() {
+                return None;
+            }
+            let rows = super::plan_section(&entities, kind, sort)
+                .into_iter()
+                .flat_map(|group| {
+                    group
+                        .rows
+                        .into_iter()
+                        .map(move |(i, entity)| ((section, i), entity))
+                })
+                .collect();
+            Some((section, label, rows))
+        })
+        .collect()
+}

@@ -348,7 +348,12 @@ fn a_node_change_clears_both_views_positions() {
     scroll_right(&mut app, 6);
     assert!(app.clamped_detail_scroll() > 0 && app.clamped_detail_hscroll() > 0);
 
-    app.move_down();
+    app.select_index(
+        app.rows()
+            .iter()
+            .position(|row| row.name == "child")
+            .unwrap(),
+    );
     assert_eq!(
         app.selected_path(),
         Some(vec![TOOL.to_string(), "child".to_string()])

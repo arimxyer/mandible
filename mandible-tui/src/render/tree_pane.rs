@@ -288,16 +288,21 @@ fn build_row_line(
     let prefix_w = display_width(&prefix);
     let name = defensive_single_line(row_display_name(row));
 
-    let color_enabled = palette;
     let base_style = if selected {
         style::bar_name(palette)
     } else {
-        Style::default()
+        match row.kind {
+            crate::tree::RowKind::Command => Style::default(),
+            crate::tree::RowKind::Heading(_) => {
+                style::muted(palette).add_modifier(ratatui::style::Modifier::BOLD)
+            }
+            crate::tree::RowKind::Item(_) => style::accent(palette),
+        }
     };
     let muted = if selected {
         style::bar_text(palette)
     } else {
-        style::muted(color_enabled)
+        style::muted(palette)
     };
     let fill = if selected {
         style::bar_text(palette)
@@ -380,7 +385,7 @@ fn build_row_line(
         if row.unverified {
             let badge = truncate_to_width_marker(UNVERIFIED_BADGE, remaining, glyphs.ellipsis);
             remaining = remaining.saturating_sub(display_width(&badge));
-            spans.push(Span::styled(badge, style::warning(color_enabled)));
+            spans.push(Span::styled(badge, style::warning(palette)));
         }
         if let Some(summary) = summary {
             let separator = if row.unverified {
