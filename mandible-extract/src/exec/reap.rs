@@ -117,7 +117,7 @@ pub(super) fn reap_probe_descendants(token: &str) -> usize {
     let mut reaped = 0usize;
 
     for _ in 0..MAX_ROUNDS {
-        let escapees = probe_survivors(&view, token);
+        let escapees = probe_survivors(&view, token, deadline);
         if escapees.is_empty() {
             break;
         }
@@ -132,7 +132,7 @@ pub(super) fn reap_probe_descendants(token: &str) -> usize {
             break;
         }
     }
-    probe_survivors(&view, token);
+    probe_survivors(&view, token, deadline);
     reaped
 }
 
@@ -181,13 +181,16 @@ fn namespace_ids(status: &str) -> Option<std::str::SplitWhitespace<'_>> {
 
 /// Find live token holders and reap unowned adopted zombies.
 #[cfg(target_os = "linux")]
-fn probe_survivors(view: &ProcView, token: &str) -> Vec<i32> {
+fn probe_survivors(view: &ProcView, token: &str, deadline: std::time::Instant) -> Vec<i32> {
     let mut out = Vec::new();
     let mut zombies = Vec::new();
     let Ok(entries) = std::fs::read_dir("/proc") else {
         return out;
     };
     for entry in entries.flatten() {
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
         let Some(pid) = entry
             .file_name()
             .to_str()
