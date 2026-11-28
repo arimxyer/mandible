@@ -2679,27 +2679,33 @@ findable, and how a match is shown in context.
    entity's name can take, `Long`/`Short` for a flag's dashed spelling and
    `Name` for a dashless entity's bare `primary_name()` (a positional's
    placeholder, a modifier's letter, an environment variable's name, §4.5's
-   three dashless `EntityKind`s). Each entry's haystack is every spelling
-   as the page draws it, `value_name`, the drawn value, the names of its
-   `choices`, and description, the same shape for every kind, dashless spellings indexed with no dash
-   prefix. Search text is built from the same model pieces the detail pane
-   draws from (`Spelling::render`, `Entity::value_text`), so what is on
-   screen can be typed. A `--[no-]x` spelling is indexed as both `--x` and
+   three dashless `EntityKind`s). Each entry's wide haystack contains every
+   spelling, value name, drawn value, choice name and description, and item
+   description. It also contains the default, associated environment variable,
+   group, deprecation reason or `deprecated yes`, source labels, and the
+   `required yes` and `repeatable yes` markers when set.
+   A switch includes its drawn value text, `none (a switch)`.
+   These are field values from the single-item document and command page.
+   Dashless spellings have no dash prefix.
+   Search text uses the detail pane's model pieces (`Spelling::render`,
+   `Entity::value_text`), so displayed field values can be typed.
+   A `--[no-]x` spelling is indexed as both `--x` and
    `--no-x`, never as the `[no-]` notation. An abbreviation bracket is
    indexed as drawn and in full (`-r[esolve]`, `-resolve`). A value drawn
    against its spelling is indexed joined to it (`--color[=WHEN]`,
    `-O[N]`, `@<file>`), and a repeatable positional with its ellipsis
    (`FILE...`). A range is indexed at the two ends the page draws and
    nowhere between: `-0 ... -9` is found by `-0` and `-9`, never by `-5`.
-   A command is indexed by its name and its aliases.
+   A command's wide haystack contains its name, aliases, summary, description,
+   usage forms, examples, and unparsed page text.
+   Entity text stays in each entity's own entry.
 3. Selecting a command result shows its complete page.
    Selecting an entity result shows that exact item's single-item document.
    Accepting the result expands its ancestors and heading, then selects the corresponding tree row.
    Rows sharing a spelling retain their own source-order identities.
 4. Two match modes, name-only by default. `/` opens the box in name mode;
-   pressing `/` again toggles wide mode, the combined haystack (name +
-   summary + description + entity value), shown in the search bar's
-   title.
+   pressing `/` again toggles wide mode, the combined haystack of names and
+   displayed field values (rule 2), shown in the search bar's title.
 5. Name mode matches the words against a command's name, or against every
    spelling of an entity as typed (both `--squash` and `--no-squash` for a
    negatable flag, and a range's far end). The words may fall in different
@@ -2707,9 +2713,8 @@ findable, and how a match is shown in context.
    `cherry-pick`. `size` finds `--blocksize` and `root` finds `--sysroot`.
    `run` finds `--no-trunc`: the rows it adds are visible noise, and the
    rule never loses a row that contains the query.
-6. Wide mode applies the same rule to the larger text: an entity's
-   spellings, value name and description, or a command's name, aliases and
-   summary. A hit whose names carry every word ranks first, in name mode's
+6. Wide mode applies the same rule to the larger text in rule 2.
+   A hit whose names carry every word ranks first, in name mode's
    order (rule 9). Among the hits found only in other text, one where every
    word starts a word ranks above one where a word begins mid-word.
    Entities of one command in the same rank group stand in page order, so

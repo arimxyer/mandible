@@ -31,8 +31,8 @@ struct Entry {
     /// "Ranking"): a command's own name, or an entity's first documented
     /// spelling's bare name ([`mandible_core::Entity::primary_name`]).
     primary_name: String,
-    /// Everything a query can match, lowercase: names, aliases, value
-    /// placeholder, summary or description.
+    /// The documented names and field values drawn by the detail pane,
+    /// normalized to lowercase.
     haystack: String,
 }
 
@@ -258,6 +258,16 @@ fn push_node(entries: &mut Vec<Entry>, node: &CommandNode, path: Vec<String>) {
         haystack.push(' ');
         haystack.push_str(summary.as_str());
     }
+    for text in node
+        .description
+        .iter()
+        .chain(&node.usage)
+        .chain(node.examples.iter().map(|example| &example.text))
+        .chain(&node.unparsed)
+    {
+        haystack.push(' ');
+        haystack.push_str(text.as_str());
+    }
     entries.push(Entry {
         node_ref: NodeRef::Command(path.clone()),
         primary_name: node.name.clone(),
@@ -320,14 +330,50 @@ fn entity_haystack(entity: &Entity, wide: bool) -> String {
     if let Some(v) = entity.value_text() {
         haystack.push_str(&v);
         haystack.push(' ');
+    } else if entity.kind == EntityKind::Flag && entity.value_kind == mandible_core::ValueKind::None
+    {
+        haystack.push_str("none (a switch) ");
     }
-    // The `values:` line is on the page, so its names can be typed too.
+    // Single-item field values and the page's annotations share this
+    // haystack; name-mode matching returns above (spec §10 rule 2).
     for choice in &entity.choices {
         haystack.push_str(&choice.name);
         haystack.push(' ');
+        if let Some(description) = &choice.description {
+            haystack.push_str(description.as_str());
+            haystack.push(' ');
+        }
     }
-    if let Some(d) = &entity.description {
-        haystack.push_str(d.as_str());
+    for text in [
+        entity.description.as_ref().map(|text| text.as_str()),
+        entity.default.as_ref().map(|text| text.as_str()),
+        entity.env_var.as_deref(),
+        entity.group.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        haystack.push_str(text);
+        haystack.push(' ');
+    }
+    if entity.required {
+        haystack.push_str("required yes ");
+    }
+    if entity.repeatable {
+        haystack.push_str("repeatable yes ");
+    }
+    if let Some(reason) = &entity.deprecated {
+        haystack.push_str("deprecated ");
+        haystack.push_str(if reason.as_str().is_empty() {
+            "yes"
+        } else {
+            reason.as_str()
+        });
+        haystack.push(' ');
+    }
+    for source in &entity.provenance.sources {
+        haystack.push_str(&source.label());
+        haystack.push(' ');
     }
     haystack.to_lowercase()
 }
@@ -845,5 +891,74 @@ mod tests {
         );
         assert_eq!(substring_indices("rebase", ""), Vec::<u32>::new());
         assert_eq!(substring_indices("--no-trunc", "run"), vec![6, 7, 8]);
+    }
+
+    #[test]
+    fn wide_mode_indexes_single_item_metadata_without_changing_name_matches() {
+        let mut root = CommandNode::new("tool", Provenance::single(Source::HelpText));
+        let mut output = flag(None, Some("output"), "Write the result");
+        output.value_name = Some("FORMAT".to_string());
+        output.value_kind = mandible_core::ValueKind::Required;
+        let mut json = Choice::bare("json");
+        json.description = Some(Text::sanitize("Structured records"));
+        output.choices = vec![json];
+        output.default = Some(Text::sanitize("automatic"));
+        output.env_var = Some("TOOL_OUTPUT".to_string());
+        output.group = Some("Presentation".to_string());
+        output.deprecated = Some(Text::sanitize("Use replacement instead"));
+        output.required = true;
+        output.repeatable = true;
+        let source = Source::HelpText.label();
+        for query in [
+            "structured records",
+            "automatic",
+            "TOOL_OUTPUT",
+            "presentation",
+            "replacement",
+            "required yes",
+            "repeatable yes",
+            &source,
+        ] {
+            assert!(!entity_matches(&output, query, false), "{query}");
+            assert!(entity_matches(&output, query, true), "{query}");
+            root.entities = vec![output.clone()];
+            assert_eq!(long_keys(&wide_index(&root, query)), ["output"], "{query}");
+        }
+        assert!(entity_matches(&output, "--output", false));
+        assert!(!entity_matches(&output, "FORMAT", false));
+    }
+
+    #[test]
+    fn wide_mode_indexes_command_page_text() {
+        let mut root = CommandNode::new("tool", Provenance::single(Source::HelpText));
+        root.description = Some(Text::sanitize("Manage remote workspaces"));
+        root.usage = vec![Text::sanitize("tool [WORKSPACE]")];
+        root.examples = vec![mandible_core::Example::new(Text::sanitize(
+            "Create a sandbox: tool scratch",
+        ))];
+        for query in ["remote workspaces", "WORKSPACE", "sandbox", "scratch"] {
+            assert_eq!(
+                wide_index(&root, query),
+                [NodeRef::Command(vec!["tool".to_string()])],
+                "{query}"
+            );
+        }
+        let mut raw = CommandNode::new("raw", Provenance::single(Source::HelpText));
+        raw.unparsed = vec![Text::sanitize("Unstructured reference page")];
+        assert_eq!(
+            wide_index(&raw, "reference"),
+            [NodeRef::Command(vec!["raw".to_string()])]
+        );
+    }
+
+    #[test]
+    fn wide_mode_indexes_switch_and_deprecation_markers() {
+        let mut root = CommandNode::new("tool", Provenance::single(Source::HelpText));
+        let mut quiet = flag(None, Some("quiet"), "");
+        quiet.deprecated = Some(Text::sanitize(""));
+        root.entities.push(quiet);
+        for query in ["none (a switch)", "deprecated yes"] {
+            assert_eq!(long_keys(&wide_index(&root, query)), ["quiet"], "{query}");
+        }
     }
 }

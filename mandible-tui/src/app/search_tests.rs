@@ -644,3 +644,31 @@ fn the_bar_counts_the_commands_still_being_read_while_a_query_is_typed() {
     type_query(&mut app, "zz");
     assert!(screen(&app).contains("search · names · reading 2 commands"));
 }
+
+#[test]
+fn wide_mode_finds_item_metadata_and_command_description_on_screen() {
+    let mut root = cmd("tool");
+    let mut output = described("output", "Write the result");
+    output.env_var = Some("TOOL_OUTPUT".to_string());
+    root.entities.push(output);
+    let mut remote = cmd("remote");
+    remote.description = Some(Text::sanitize("Manage distant workspaces"));
+    root.subcommands.push(remote);
+    for (query, expected_flag) in [
+        ("TOOL_OUTPUT", long("output")),
+        ("distant workspaces", None),
+    ] {
+        let mut app = App::new("tool".to_string(), root.clone());
+        app.focus_search();
+        type_query(&mut app, query);
+        assert!(app.no_match(), "names mode must exclude {query}");
+        app.cycle_search_mode();
+        settle(&mut app);
+        let rendered = screen(&app);
+        assert!(!app.no_match(), "{query}\n{rendered}");
+        assert_eq!(app.rows().len(), 1, "{query}\n{rendered}");
+        assert_eq!(app.selected_flag, expected_flag, "{query}\n{rendered}");
+        assert!(rendered.contains("results (1)"), "{rendered}");
+        assert!(rendered.contains(query), "{rendered}");
+    }
+}
