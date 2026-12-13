@@ -86,8 +86,12 @@ fn the_discovered_row_is_badged_and_the_documented_one_is_not() {
 fn selecting_the_discovered_node_names_its_binary_in_the_footer() {
     let mut app = cargo_with_a_discovered_child();
     app.ensure_rows_fresh();
-    app.move_down();
-    app.move_down();
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.name == "clippy")
+        .unwrap();
+    app.select_index(at);
     assert_eq!(
         app.selected_path(),
         Some(vec!["cargo".to_string(), "clippy".to_string()])

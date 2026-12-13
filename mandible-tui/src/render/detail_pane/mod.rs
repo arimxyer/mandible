@@ -3656,7 +3656,12 @@ mod tests {
         root.subcommands.push(status);
 
         let mut app = App::new("systemctl".to_string(), root);
-        app.selected = 1;
+        let at = app
+            .rows()
+            .iter()
+            .position(|row| row.name == "status")
+            .unwrap();
+        app.select_index(at);
 
         let backend = TestBackend::new(80, 24);
         let mut terminal = Terminal::new(backend).unwrap();

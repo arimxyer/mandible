@@ -1,7 +1,6 @@
 //! Search results and the return to an exact tree row.
 
 use super::*;
-use crate::tree::RowKind;
 use selection::RowTarget;
 
 use std::collections::VecDeque;
@@ -111,7 +110,12 @@ impl App {
         let mut pages = crate::search_rank::PagePositions::new(self.sorts.detail);
         hits.sort_by_key(|hit| {
             (
-                order.get(hit_path(hit)).copied().unwrap_or(usize::MAX),
+                order
+                    .get(hit_path(hit))
+                    .map_or(usize::MAX, |pos| match hit {
+                        NodeRef::Command(_) => pos.command,
+                        NodeRef::Flag { .. } => pos.items,
+                    }),
                 pages.of(&self.root, hit),
             )
         });
@@ -206,12 +210,11 @@ impl App {
 
     fn reveal_target(&mut self, target: &RowTarget) {
         let (path, kind) = target;
-        for depth in 1..path.len() {
-            self.expanded.insert(path[..depth].to_vec());
-        }
-        if let RowKind::Item((section, _)) | RowKind::Heading(section) = kind {
+        self.expand_ancestors(path);
+        if let RowKind::Item((section, _)) = kind {
             self.expanded.insert(path.clone());
-            self.headings.insert((path.clone(), *section), true);
+            self.headings
+                .insert((path.clone(), Section::Items(*section)), true);
         }
     }
 

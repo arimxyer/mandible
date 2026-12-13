@@ -5,7 +5,7 @@
 use crate::probes::{FillEnd, Outcome};
 use crate::search_ghost::Ghost;
 use crate::search_rank::{hit_path, rank_by_name, rank_wide};
-use crate::tree::{flatten, TreeRow};
+use crate::tree::{flatten, RowKind, Section, TreeRow};
 use mandible_core::{resolve, CommandNode, NodeRef, Text};
 use mandible_extract::KeptProbes;
 use mandible_search::SearchIndex;
@@ -538,6 +538,9 @@ impl App {
             return;
         }
         let target = self.selected_target();
+        let was_open = self
+            .selected_row()
+            .is_some_and(|r| r.expanded && r.has_children);
         // Active queries read a current index, including background fills.
         self.sync_search_index(Instant::now());
         let hits = match self.search_hits() {
@@ -570,6 +573,13 @@ impl App {
         // Filtering/expanding can move the selection under the viewport
         // just as arrow keys can, so the same rule applies here.
         self.follow_selection();
+        if !was_open
+            && self
+                .selected_row()
+                .is_some_and(|r| r.expanded && r.has_children)
+        {
+            self.show_expansion();
+        }
     }
 
     /// A query without hits keeps the saved tree cursor behind its notice.
@@ -887,7 +897,7 @@ impl App {
         // stay purely mechanical — it expands nothing on its own, so the
         // background warmer filling the whole tree no longer unfolds the
         // whole tree on screen.
-        if (row.has_children || needs_fill) && !self.expanded.contains(&path) {
+        if (row.has_children || !row.children_filled) && !self.expanded.contains(&path) {
             self.expanded.insert(path.clone());
             self.mark_dirty();
         }
@@ -1018,9 +1028,7 @@ impl App {
             return;
         };
         if resolve(&self.root, &target).is_some() {
-            for depth in 1..target.len() {
-                self.expanded.insert(target[..depth].to_vec());
-            }
+            self.expand_ancestors(&target);
             self.mark_dirty();
             self.ensure_rows_fresh();
             if let Some(idx) = self.rows.iter().position(|row| row.path == target) {
@@ -1074,10 +1082,8 @@ impl App {
                 self.selected = idx;
             }
         } else if row.path.len() > 1 {
-            let parent_path = row.path[..row.path.len() - 1].to_vec();
-            if let Some(idx) = self.rows.iter().position(|r| r.path == parent_path) {
-                self.selected = idx;
-            }
+            let parent = row.path[..row.path.len() - 1].to_vec();
+            self.restore_target(Some((parent, RowKind::Heading(Section::Commands))));
         }
         // Collapsing the selected row is not a move — the pane still
         // describes the node it described a moment ago, so its scroll
@@ -1647,6 +1653,16 @@ mod tests {
     use mandible_core::{Provenance, Source};
     use std::time::{Duration, Instant};
 
+    fn select_command(app: &mut App, segments: &[&str]) {
+        let path = path(segments);
+        let at = app
+            .rows()
+            .iter()
+            .position(|row| row.path == path && row.kind == crate::tree::RowKind::Command)
+            .unwrap();
+        app.select_index(at);
+    }
+
     /// Each view owns its vertical place. `t` restores the target view's
     /// last line exactly — not a proportion of it — and scrolling one view
     /// leaves the other's saved line untouched. Supersedes the
@@ -1753,7 +1769,7 @@ mod tests {
         app.detail_scroll = 30;
         app.detail_hscroll = 16;
 
-        app.move_down();
+        select_command(&mut app, &["git", "add"]);
         assert_eq!(app.clamped_detail_scroll(), 0, "raw view starts at the top");
         assert_eq!(app.clamped_detail_hscroll(), 0);
 
@@ -1834,20 +1850,21 @@ mod tests {
     fn tree_paging_steps_ten_rows_and_clamps_at_both_ends() {
         let mut app = App::new("tool".to_string(), wide_tree(&numbered("c", 25)));
         app.ensure_rows_fresh();
+        let last = app.rows().len() - 1;
         app.tree_page_down();
         assert_eq!(app.selected, 10);
         app.tree_page_down();
         assert_eq!(app.selected, 20);
         app.tree_page_down();
-        assert_eq!(app.selected, 25, "26 rows: clamped to the last");
+        assert_eq!(app.selected, last, "clamped to the last visible row");
         app.tree_page_up();
-        assert_eq!(app.selected, 15);
+        assert_eq!(app.selected, last - 10);
         app.tree_home();
         assert_eq!(app.selected, 0);
         app.tree_page_up();
         assert_eq!(app.selected, 0, "clamped at the top");
         app.tree_end();
-        assert_eq!(app.selected, 25);
+        assert_eq!(app.selected, last);
     }
 
     #[test]
@@ -1861,18 +1878,18 @@ mod tests {
         }
         assert_eq!(
             app.tree_scroll,
-            26 - 8,
+            app.rows().len() - app.tree_viewport,
             "stops at the last row, not at the selection"
         );
         assert_eq!(app.selected, 0);
         app.wheel_tree(-3);
         app.follow_selection();
-        assert_eq!(app.tree_scroll, 15);
+        assert_eq!(app.tree_scroll, app.rows().len() - app.tree_viewport - 3);
         app.tree_end();
         app.follow_selection();
         assert_eq!(
             app.tree_scroll,
-            26 - 8,
+            app.rows().len() - app.tree_viewport,
             "a moved selection is followed again"
         );
     }
@@ -1892,7 +1909,11 @@ mod tests {
         app.wheel_tree(-12);
         crate::event::handle_key(&mut app, key(crossterm::event::KeyCode::End));
         app.follow_selection();
-        assert_eq!(app.tree_scroll, 26 - 8, "End on the last row shows it");
+        assert_eq!(
+            app.tree_scroll,
+            app.rows().len() - app.tree_viewport,
+            "End on the last row shows it"
+        );
     }
 
     #[test]
@@ -1903,7 +1924,7 @@ mod tests {
         app.tree_page_down();
         assert!(app.selected >= app.tree_scroll && app.selected < app.tree_scroll + 8);
         app.tree_end();
-        assert_eq!(app.tree_scroll, 25 + 1 - 8);
+        assert_eq!(app.tree_scroll, app.rows().len() - app.tree_viewport);
         app.tree_home();
         assert_eq!(app.tree_scroll, 0);
     }
@@ -1966,7 +1987,7 @@ mod tests {
     #[test]
     fn a_real_move_still_resets_both_views() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 1;
+        select_command(&mut app, &["git", "add"]);
         app.set_detail_extent(220, 20);
         app.set_detail_hextent(140, 40);
         app.detail_scroll = 100;
@@ -1975,7 +1996,7 @@ mod tests {
 
         app.move_up();
 
-        assert_eq!(app.selected, 0, "this press moves");
+        assert_eq!(app.selected_node().unwrap().name, "git", "this press moves");
         assert_eq!(app.clamped_detail_scroll(), 0);
         assert_eq!(app.clamped_detail_hscroll(), 0);
         assert!(app.selected_flag.is_none());
@@ -1988,7 +2009,7 @@ mod tests {
     #[test]
     fn clicks_and_collapses_that_go_nowhere_leave_the_pane_alone() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase, which has a child to collapse
+        select_command(&mut app, &["git", "rebase"]);
         app.expand_selected();
         app.ensure_rows_fresh();
         app.set_detail_extent(220, 20);
@@ -1996,7 +2017,7 @@ mod tests {
         app.detail_scroll = 100;
         app.detail_hscroll = 32;
 
-        app.select_index(2);
+        app.select_index(app.selected);
         assert_eq!(app.clamped_detail_scroll(), 100, "click on the same row");
         assert_eq!(app.clamped_detail_hscroll(), 32, "click on the same row");
 
@@ -2102,31 +2123,36 @@ mod tests {
     #[test]
     fn starts_with_root_expanded() {
         let app = App::new("git".to_string(), sample_tree());
-        assert_eq!(app.rows().len(), 3); // git, add, rebase
+        assert_eq!(app.rows().len(), 4);
+        assert!(app.rows().iter().any(|row| row.name == "add"));
+        assert!(app.rows().iter().any(|row| row.name == "rebase"));
     }
 
     #[test]
     fn expand_then_collapse_round_trips_row_count() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         app.expand_selected();
         app.ensure_rows_fresh();
-        assert_eq!(app.rows().len(), 4); // + --onto-helper
+        assert_eq!(app.rows().len(), 6); // child and its COMMANDS heading
 
         app.collapse_or_jump_to_parent();
         app.ensure_rows_fresh();
-        assert_eq!(app.rows().len(), 3);
+        assert_eq!(app.rows().len(), 4);
     }
 
     #[test]
-    fn collapse_on_leaf_jumps_to_parent() {
+    fn collapse_on_leaf_jumps_to_its_commands_heading() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2;
+        select_command(&mut app, &["git", "rebase"]);
         app.expand_selected();
         app.ensure_rows_fresh();
-        app.selected = 3; // --onto-helper, a leaf
+        select_command(&mut app, &["git", "rebase", "--onto-helper"]);
         app.collapse_or_jump_to_parent();
-        assert_eq!(app.selected_row().unwrap().name, "rebase");
+        let row = app.selected_row().unwrap();
+        assert_eq!(row.path, path(&["git", "rebase"]));
+        assert!(row.name.starts_with("COMMANDS"));
+        assert_ne!(row.kind, crate::tree::RowKind::Command);
     }
 
     #[test]
@@ -2412,7 +2438,7 @@ mod tests {
     fn selection_command_is_the_command_path_with_no_flag_target() {
         let mut app = App::new("git".to_string(), sample_tree());
         assert_eq!(app.selection_command().as_deref(), Some("git"));
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         assert_eq!(app.selection_command().as_deref(), Some("git rebase"));
     }
 
@@ -2423,7 +2449,7 @@ mod tests {
     #[test]
     fn selection_command_drops_a_flag_target_that_does_not_resolve() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase, which documents no flags at all
+        select_command(&mut app, &["git", "rebase"]);
         app.selected_flag = Some(mandible_core::FlagKey::Long("autosquash".to_string()));
         assert_eq!(app.selection_command().as_deref(), Some("git rebase"));
     }
@@ -2431,7 +2457,7 @@ mod tests {
     #[test]
     fn selected_node_resolves_via_noderef() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 1; // add
+        select_command(&mut app, &["git", "add"]);
         assert_eq!(app.selected_node().unwrap().name, "add");
     }
 
@@ -2465,7 +2491,7 @@ mod tests {
     #[test]
     fn reload_keeps_the_selection_on_the_same_node() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         assert_eq!(app.selected_node().unwrap().name, "rebase");
 
         app.reload(sample_tree());
@@ -2482,7 +2508,7 @@ mod tests {
     #[test]
     fn reload_clamps_when_the_selected_node_is_gone() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
 
         let mut shrunk = CommandNode::new("git", Provenance::single(Source::HelpText));
         shrunk.subcommands.push(CommandNode::new(
@@ -2502,12 +2528,12 @@ mod tests {
         // The known-complete fixture, so expanding actually reveals the
         // child rather than requesting a fill for it.
         let mut app = App::new("git".to_string(), sample_tree_known_complete());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         app.expand_selected();
         // `rows()` is a cache; the event loop refreshes it each iteration.
         app.ensure_rows_fresh();
         let expanded_rows = app.rows().len();
-        assert!(expanded_rows > 3, "precondition: rebase opened a child");
+        assert!(app.rows().iter().any(|row| row.name == "--onto-helper"));
 
         app.reload(sample_tree_known_complete());
 
@@ -2550,7 +2576,7 @@ mod tests {
     #[test]
     fn toggling_raw_mode_requests_the_selected_nodes_help_text() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         assert_eq!(
             app.toggle_raw_mode(),
             Some(Effect::FetchRaw(vec![
@@ -2591,7 +2617,7 @@ mod tests {
         );
         assert_eq!(app.raw_fetch_needed(), None, "root is already in hand");
 
-        app.move_down(); // add
+        select_command(&mut app, &["git", "add"]);
         assert_eq!(
             app.raw_fetch_needed(),
             Some(Effect::FetchRaw(vec!["git".to_string(), "add".to_string()]))
@@ -2631,7 +2657,7 @@ mod tests {
     #[test]
     fn expanding_a_known_complete_node_needs_no_fill() {
         let mut app = App::new("git".to_string(), sample_tree_known_complete());
-        app.selected = 2; // rebase, children_filled: true
+        select_command(&mut app, &["git", "rebase"]);
         assert_eq!(app.expand_selected(), None);
     }
 
@@ -2639,7 +2665,7 @@ mod tests {
     fn expanding_an_unfilled_node_reports_the_path_to_fill() {
         // sample_tree() defaults every node to children_filled: false.
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         let needs_fill = app.expand_selected();
         assert_eq!(
             needs_fill,
@@ -2650,7 +2676,7 @@ mod tests {
     #[test]
     fn already_pending_node_is_not_reported_again() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         let path = app.expand_selected().unwrap();
         app.mark_pending(path);
         // Collapsing and re-expanding while still pending must not queue
@@ -2666,7 +2692,7 @@ mod tests {
     #[test]
     fn pending_row_is_marked_in_flattened_rows() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         let path = app.expand_selected().unwrap();
         app.mark_pending(path);
         app.ensure_rows_fresh();
@@ -2677,7 +2703,7 @@ mod tests {
     #[test]
     fn splice_filled_node_replaces_node_and_clears_pending() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         let path = app.expand_selected().unwrap();
         app.mark_pending(path.clone());
         assert!(app.is_pending(&path));
@@ -2697,7 +2723,7 @@ mod tests {
     #[test]
     fn splice_filled_node_with_new_children_auto_expands() {
         let mut app = App::new("git".to_string(), sample_tree());
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         let path = app.expand_selected().unwrap();
         app.mark_pending(path.clone());
 
@@ -2925,7 +2951,7 @@ mod tests {
         app.detail_hscroll_right();
         assert!(app.clamped_detail_hscroll() > 0, "precondition");
 
-        app.move_down();
+        select_command(&mut app, &["git", "add"]);
         assert_eq!(
             app.clamped_detail_hscroll(),
             0,
@@ -2937,10 +2963,10 @@ mod tests {
     fn detail_hscroll_resets_on_collapse_or_jump_to_parent() {
         let mut app = App::new("git".to_string(), sample_tree());
         app.parsed_wrap = false;
-        app.selected = 2; // rebase
+        select_command(&mut app, &["git", "rebase"]);
         app.expand_selected();
         app.ensure_rows_fresh();
-        app.selected = 3; // --onto-helper
+        select_command(&mut app, &["git", "rebase", "--onto-helper"]);
         app.set_detail_hextent(50, 20);
         app.detail_hscroll_right();
         assert!(app.clamped_detail_hscroll() > 0, "precondition");

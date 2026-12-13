@@ -104,7 +104,11 @@ fn detail(app: &App, cols: u16, rows: u16) -> Vec<String> {
 
 /// The commands pane's row names, top to bottom.
 fn tree_names(app: &App) -> Vec<String> {
-    app.rows().iter().map(|r| r.name.clone()).collect()
+    app.rows()
+        .iter()
+        .filter(|row| row.kind == crate::tree::RowKind::Command)
+        .map(|row| row.name.clone())
+        .collect()
 }
 
 /// `tokens` in the order their lines stand in `lines`.
@@ -531,7 +535,7 @@ fn the_commands_title_names_the_state() {
     assert!(!title(&app).contains("A–Z"));
     app.sort_focused();
     assert!(
-        title(&app).contains("commands (9) · A–Z"),
+        title(&app).contains(&format!("tree ({}) · A–Z", app.rows().len())),
         "{}",
         title(&app)
     );

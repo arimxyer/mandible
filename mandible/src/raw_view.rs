@@ -163,6 +163,7 @@ mod tests {
         }
         probe.0.store(0, Ordering::SeqCst);
         app.toggle_raw_mode();
+        app.move_down(); // COMMANDS
 
         for _ in 0..40 {
             app.move_down();
@@ -229,6 +230,7 @@ mod tests {
             .finish(path("c00"), Outcome::Parsed, kept_for(&probe, "c00"));
         after_fill(&mut app, &resolved, &path("c00"), Vec::new(), true);
 
+        app.move_down(); // COMMANDS
         app.move_down();
         assert_eq!(app.selected_path(), Some(path("c00")));
         assert!(matches!(

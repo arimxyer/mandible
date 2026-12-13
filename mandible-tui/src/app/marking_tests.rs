@@ -284,7 +284,12 @@ fn a_page_without_a_search_is_not_marked() {
 fn the_selected_row_is_a_bar_without_any_search() {
     let mut app = App::new("tool".to_string(), tool());
     app.set_palette(crate::style::Palette::extended());
-    app.select_index(1);
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.name == "clone")
+        .unwrap();
+    app.select_index(at);
     let buf = draw(&app, 120, 30);
     let (y, x) = find_left(&buf, "clone").unwrap();
     assert_eq!(bg(&buf, x, y), BG);

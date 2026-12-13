@@ -35,8 +35,12 @@ fn app() -> App {
     app
 }
 
-fn names(app: &App) -> Vec<String> {
-    app.rows().iter().map(|r| r.name.clone()).collect()
+fn names(app: &App) -> Vec<&str> {
+    app.rows()
+        .iter()
+        .filter(|r| r.kind == RowKind::Command)
+        .map(|r| r.name.as_str())
+        .collect()
 }
 
 fn on_row(app: &mut App, row: Row) {

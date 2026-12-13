@@ -171,8 +171,9 @@ Search shows a flat list with command paths, names, and summaries, best match fi
 Enter in the search box focuses that list.
 Enter on a result reveals its row in the tree.
 Esc cancels search and restores the cursor from before `/`.
-Commands expose their documented items under collapsible headings.
-Headings open by default when the command has no subcommands.
+`COMMANDS (N)` lists the direct subcommands first. It opens by default.
+Press `←` on that heading to fold the list and reach the other sections.
+Flags and positionals open by default only when the command has no subcommands.
 Selecting an item shows its description, forms, values, and other recorded metadata.
 
 </details>

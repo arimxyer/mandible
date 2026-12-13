@@ -145,16 +145,16 @@ opens the TUI inline, below the prompt:
 ╭─ search ─────────────────────────────────────────────────────────────────────╮
 │ › squash                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-╭─ git ──────────────────────╮╭─ git › rebase ─────────────────────────────────╮
+╭─ tree (9) ─────────────────╮╭─ git › rebase ─────────────────────────────────╮
 │ ▾ git                      ││                                                │
-│   ▸ add                    ││  Reapply commits on top of another base tip     │
-│   ▸ commit                 ││                                                │
-│   ▾ rebase              ●  ││  DESCRIPTION                                    │
-│     ▸ --onto               ││  If <branch> is specified, git rebase will      │
-│   ▸ stash                  ││  perform an automatic git switch <branch>       │
-│   ▸ merge                  ││  before doing anything else. …                  │
-│                            ││                                                │
-│                            ││  FLAGS                                          │
+│   ▾ COMMANDS (5)           ││  Reapply commits on top of another base tip     │
+│     ▸ add                  ││                                                │
+│     ▸ commit               ││  DESCRIPTION                                    │
+│     ▾ rebase            ●  ││  If <branch> is specified, git rebase will      │
+│       ▾ FLAGS (1)          ││  perform an automatic git switch <branch>       │
+│           --onto           ││  before doing anything else. …                  │
+│     ▸ stash                ││                                                │
+│     ▸ merge                ││  FLAGS                                          │
 │                            ││  -i, --interactive     Make a list of commits   │
 │                            ││                        about to be rebased      │
 │                            ││      --autosquash      Auto-move fixup! commits │
@@ -211,9 +211,10 @@ again before it places the area or clears it on quit.
   nested boxes.
 
 Documented items are tree rows under collapsible section headings.
-Headings precede subcommands and follow the detail page's section and item order.
-A command without subcommands opens its headings by default.
-A command with subcommands keeps its headings collapsed.
+`COMMANDS (N)` comes first and opens by default when a command has direct subcommands.
+The count names those subcommands only. The tree title counts all visible rows.
+The other headings follow the detail page's order and open by default only on leaf commands.
+Expanding a selected command brings its children into view while keeping the selection visible.
 Selecting an item shows its spelling, description, and recorded metadata.
 Selecting a command or heading shows the complete command page.
 
@@ -225,7 +226,7 @@ Selecting a command or heading shows the complete command page.
 | `PgUp`/`PgDn` | Move selection 10 rows; scroll the focused detail pane one screenful |
 | `Home`/`End` | First or last visible row; top or bottom of the focused detail pane |
 | `→`/`Enter`/`l` | Expand a command or heading. Items never expand or request extraction. In results, Enter reveals the selected tree row |
-| `←`/`h` | Collapse, or jump to the parent. An item's parent is its heading. These keys do nothing in results |
+| `←`/`h` | Collapse, or jump to the parent. A subcommand's parent row is its `COMMANDS` heading. An item's parent is its heading. These keys do nothing in results |
 | `/` | Open the search box with the retained keyword. Enter in the box reveals the selected result's tree row |
 | `Esc` | Close help, return sideways scroll to column zero, or cancel search. Cancellation restores the tree cursor from before `/` |
 | `Tab` | Move focus between tree and detail pane (detail pane scrolls with `↑↓`). In the search box, take the dim suggestion (§10). In the `?` pop-up, switch between its keys and settings tabs (§9.5) |
@@ -1993,9 +1994,9 @@ want opposite things from the same page.
 **Rules.**
 
 1. Tree rows never wrap. Each visible index identifies one command, section heading, or documented item.
-2. Summaries align to a computed column, `min(longest indent+name over the
-   whole flattened row set, 40% of pane width)`, computed over all rows
-   rather than the viewport. Stable until expand or collapse.
+2. Summaries align to a computed column, `min(longest command or item
+   indent+name, 40% of pane width)`. Measure the flattened tree outside section
+   headings, independent of the viewport.
 3. Truncate at a word boundary with `…`.
 4. The name column never yields to the summary. A long name truncates the
    summary to nothing before truncating itself.
@@ -2010,12 +2011,12 @@ want opposite things from the same page.
    glyph, so it survives a terminal with no color and no Unicode (§9.2).
 7. `s` with this pane focused lists the siblings under each parent A to Z
    (§9.3 rule 20).
-8. Expanded commands list nonempty item headings before subcommands.
-   Headings use the page's section order and show a chevron and item count in muted bold.
+8. Expanded commands list their direct subcommands under `COMMANDS` before nonempty item headings.
+   Each heading shows a chevron and count in muted bold.
    Item rows use the page's spelling in accent and a one-line description in muted text.
    Item order follows `sorts.detail`, including the page's source groups and inherited-last order.
 9. A command with documented items has a chevron even without subcommands.
-   Its headings open by default only when it has no subcommands.
+   `COMMANDS` opens by default. Item headings open by default only on leaf commands.
    Explicit heading expansion persists independently of command expansion.
 10. Item rows are leaves one depth below their heading.
     Left selects the heading; right does nothing and never requests a fill.
@@ -3597,8 +3598,13 @@ is re-litigated.
 
 ### Maintainer decisions, recorded so they are not re-litigated
 
+**Subcommands have their own heading (2026-12-13).**
+The open `COMMANDS` heading precedes the item headings at every level.
+Folding it leaves the command's own items accessible.
+Headings never contribute words to a command path or to the search index.
+
 **Documented items are tree rows; search uses flat results (2026-11-27).**
-Commands expose their items through collapsible section headings before their subcommands.
+Commands expose their items through collapsible section headings.
 Only commands without subcommands open those headings by default.
 This shape rule preserves command navigation without tool-specific behavior.
 An item selection shows its complete metadata in a single-item document.

@@ -694,7 +694,12 @@ mod tests {
         walked(&mut app, &ctx);
         spy.forget();
 
-        app.select_index(2);
+        app.select_index(
+            app.rows()
+                .iter()
+                .position(|row| row.path == ["t", "b"])
+                .unwrap(),
+        );
         assert_eq!(app.selected_path().unwrap()[1], "b");
         refresh(&mut app, &ctx, &mut session);
         assert!(spy.wait_for(&["t".to_string(), "b".to_string()], 1));

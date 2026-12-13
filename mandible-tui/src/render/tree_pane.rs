@@ -5,7 +5,7 @@
 //!
 //! The summary column is computed once over every row in the flattened
 //! list (`app.rows()`, not the visible slice), as `min(longest
-//! prefix+name over all rows, 40% of pane width)`, so it stays stable
+//! prefix+name outside section headings, 40% of pane width)`, so it stays stable
 //! across pure scrolling (spec §9.1). The name column never yields to the
 //! summary: the name is truncated to its own budget first, and the
 //! summary is dropped entirely rather than squeezed to nothing.
@@ -51,19 +51,16 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     // tool-level fact, read from the root node, the only node always
     // present.
     let count = if app.no_match() { 0 } else { app.rows().len() };
-    let title = match &app.root.detected_framework {
-        Some(framework) => format!(
-            " commands ({}) {} {} ",
-            count,
-            app.glyphs.dot,
-            defensive_single_line(framework)
-        ),
-        None => format!(" commands ({count}) "),
-    };
     let title = if app.showing_results() {
         format!(" results ({count}) ")
+    } else if let Some(framework) = &app.root.detected_framework {
+        format!(
+            " tree ({count}) {} {} ",
+            app.glyphs.dot,
+            defensive_single_line(framework)
+        )
     } else {
-        title
+        format!(" tree ({count}) ")
     };
     let budget = usize::from(area.width.saturating_sub(fit::TITLE_CLEARANCE));
     let tail = crate::sort::tree_indicator(app.sorts.tree, app.glyphs)
@@ -213,11 +210,12 @@ fn row_display_name(row: &TreeRow) -> &str {
     row.display_name.as_deref().unwrap_or(&row.name)
 }
 
-/// `min(longest prefix+name over every row, 40% of pane width)`, plus the
+/// `min(longest command or item prefix+name, 40% of pane width)`, plus the
 /// 2-space gap before the summary starts (spec §9.1).
 fn summary_column(rows: &[TreeRow], width: usize) -> usize {
     let longest = rows
         .iter()
+        .filter(|r| !matches!(r.kind, crate::tree::RowKind::Heading(_)))
         .map(|r| prefix_width(r.depth) + display_width(&defensive_single_line(row_display_name(r))))
         .max()
         .unwrap_or(0);

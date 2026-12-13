@@ -5,15 +5,24 @@ use mandible_core::CommandNode;
 use std::collections::{HashMap, HashSet};
 
 mod sections;
-pub(crate) type HeadingState = HashMap<(Vec<String>, usize), bool>;
+pub(crate) type HeadingState = HashMap<(Vec<String>, Section), bool>;
+
+/// A command's children and its documented items have independent folds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Section {
+    /// Direct subcommands, in tree order.
+    Commands,
+    /// A list section on the command's detail page.
+    Items(usize),
+}
 
 /// A row's address within its owning command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RowKind {
     /// The command's complete page.
     Command,
-    /// A collapsible documented-item section.
-    Heading(usize),
+    /// A collapsible section.
+    Heading(Section),
     /// One documented item, identified in source order.
     Item(crate::sort::RowId),
 }
@@ -42,7 +51,7 @@ pub struct TreeRow {
     /// A single-line summary preview, already collapsed via
     /// `Text::single_line`, if the node has one.
     pub summary: Option<String>,
-    /// True if the node has any subcommands.
+    /// True if this row has content to expand.
     pub has_children: bool,
     /// True if this row is currently showing its children.
     pub expanded: bool,
@@ -137,11 +146,6 @@ fn push_plain(
     out.push(make_row(node, path.clone(), depth, is_expanded, is_pending));
     if is_expanded {
         sections::push(node, &path, depth + 1, ctx, out);
-        for child in children_in_order(node, ctx.sorted) {
-            let mut child_path = path.clone();
-            child_path.push(child.name.clone());
-            push_plain(child, child_path, depth + 1, ctx, out);
-        }
     }
 }
 
@@ -201,11 +205,12 @@ mod tests {
             &HeadingState::new(),
             crate::sort::DetailSort::Printed,
         );
-        assert_eq!(rows.len(), 4); // git, add, rebase, stash
-        assert_eq!(rows[1].name, "add");
-        assert_eq!(rows[1].depth, 1);
-        assert_eq!(rows[2].name, "rebase");
-        assert!(!rows[2].expanded, "rebase itself not expanded yet");
+        assert_eq!(rows.len(), 5);
+        assert_eq!(rows[1].name, "COMMANDS (3)");
+        assert_eq!(rows[2].name, "add");
+        assert_eq!(rows[2].depth, 2);
+        assert_eq!(rows[3].name, "rebase");
+        assert!(!rows[3].expanded);
     }
 
     #[test]
@@ -222,9 +227,9 @@ mod tests {
             &HeadingState::new(),
             crate::sort::DetailSort::Printed,
         );
-        // git, add, rebase, --onto-helper, stash
-        assert_eq!(rows.len(), 5);
-        assert_eq!(rows[3].name, "--onto-helper");
-        assert_eq!(rows[3].depth, 2);
+        assert_eq!(rows[4].name, "COMMANDS (1)");
+        assert_eq!(rows[5].name, "--onto-helper");
+        assert_eq!(rows[5].depth, 4);
+        assert_eq!(rows[5].path, ["git", "rebase", "--onto-helper"]);
     }
 }

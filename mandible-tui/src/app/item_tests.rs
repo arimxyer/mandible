@@ -1,5 +1,4 @@
 use super::*;
-use crate::tree::RowKind;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use mandible_core::{Entity, EntityKind, Provenance, Spelling};
 
@@ -16,7 +15,7 @@ fn command(name: &str) -> CommandNode {
 fn leaf_commands_open_sections_and_item_keys_never_fill() {
     let mut app = App::new("tool".into(), command("tool"));
     assert!(app.rows()[0].has_children);
-    assert_eq!(app.rows()[1].kind, RowKind::Heading(1));
+    assert_eq!(app.rows()[1].kind, RowKind::Heading(Section::Items(1)));
     assert!(app.rows()[1].expanded);
     app.select_index(2);
     assert_eq!(app.selected_row().unwrap().kind, RowKind::Item((1, 0)));
@@ -34,7 +33,10 @@ fn leaf_commands_open_sections_and_item_keys_never_fill() {
     assert_eq!(app.selected_flag_row, Some((1, 0)));
     assert!(app.selected_flag.is_some());
     app.collapse_or_jump_to_parent();
-    assert_eq!(app.selected_row().unwrap().kind, RowKind::Heading(1));
+    assert_eq!(
+        app.selected_row().unwrap().kind,
+        RowKind::Heading(Section::Items(1))
+    );
     assert_eq!(app.selected_flag, None);
     app.collapse_or_jump_to_parent();
     assert!(!app.selected_row().unwrap().expanded);
@@ -43,7 +45,7 @@ fn leaf_commands_open_sections_and_item_keys_never_fill() {
 }
 
 #[test]
-fn commands_with_subcommands_list_closed_headings_before_children() {
+fn commands_open_before_items_and_fold_independently() {
     let mut root = command("tool");
     root.subcommands.push(command("child"));
     let mut app = App::new("tool".into(), root);
@@ -52,17 +54,32 @@ fn commands_with_subcommands_list_closed_headings_before_children() {
             .iter()
             .map(|r| r.name.as_str())
             .collect::<Vec<_>>(),
-        ["tool", "FLAGS (1)", "child"]
+        ["tool", "COMMANDS (1)", "child", "FLAGS (1)"]
     );
-    assert!(!app.rows()[1].expanded);
-    assert_eq!(app.toggle_expand_row(1), None);
+    assert!(!app.rows()[3].expanded);
+    app.select_index(2);
+    assert_eq!(app.selection_command().as_deref(), Some("tool child"));
+    app.collapse_or_jump_to_parent();
+    assert_eq!(
+        app.selected_row().unwrap().kind,
+        RowKind::Heading(Section::Commands)
+    );
+    app.collapse_or_jump_to_parent();
+    assert_eq!(app.rows()[2].name, "FLAGS (1)");
+    assert_eq!(app.toggle_expand_row(2), None);
+    assert_eq!(app.rows()[3].kind, RowKind::Item((1, 0)));
+    assert_eq!(app.expand_selected(), None);
     app.ensure_rows_fresh();
-    assert_eq!(app.rows()[2].kind, RowKind::Item((1, 0)));
-    app.select_index(3);
+    assert_eq!(app.rows()[2].name, "child");
+    assert_eq!(app.rows()[4].kind, RowKind::Item((1, 0)));
+    app.select_index(2);
     app.expand_selected();
     app.ensure_rows_fresh();
-    assert_eq!(app.rows()[4].kind, RowKind::Heading(1));
-    assert!(app.rows()[4].expanded);
+    assert!(app.rows()[3].expanded);
+    app.select_index(4);
+    app.toggle_expand_row(1);
+    assert_eq!(app.selected_row().unwrap().name, "COMMANDS (1)");
+    assert_eq!(app.selection_command().as_deref(), Some("tool"));
 }
 
 #[test]

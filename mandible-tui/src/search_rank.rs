@@ -167,27 +167,35 @@ fn item_rank(
 /// command's page.
 type RankKey = (Tier, u8, usize, usize, usize);
 
-/// Each command path's position in the tree's top-to-bottom order, as the
-/// commands pane lists it.
+/// Preorder for a command, postorder for the items below its subcommands.
+#[derive(Clone, Copy)]
+pub(crate) struct TreePosition {
+    pub command: usize,
+    pub items: usize,
+}
+
 pub(crate) fn display_order(
     root: &CommandNode,
     sorted: bool,
-) -> std::collections::HashMap<Vec<String>, usize> {
+) -> HashMap<Vec<String>, TreePosition> {
     fn walk(
         node: &CommandNode,
         path: Vec<String>,
         sorted: bool,
-        out: &mut std::collections::HashMap<Vec<String>, usize>,
-    ) {
-        out.insert(path.clone(), out.len());
+        command: usize,
+        out: &mut HashMap<Vec<String>, TreePosition>,
+    ) -> usize {
+        let mut items = command + 1;
         for child in crate::tree::children_in_order(node, sorted) {
             let mut p = path.clone();
             p.push(child.name.clone());
-            walk(child, p, sorted, out);
+            items = walk(child, p, sorted, items, out);
         }
+        out.insert(path, TreePosition { command, items });
+        items + 1
     }
     let mut out = std::collections::HashMap::new();
-    walk(root, vec![root.name.clone()], sorted, &mut out);
+    walk(root, vec![root.name.clone()], sorted, 0, &mut out);
     out
 }
 
@@ -209,7 +217,7 @@ pub(crate) fn rank_by_name(
         .filter_map(|(i, item)| {
             let (tier, kind) = item_rank(root, &item, query, &mut index)?;
             let path = hit_path(&item);
-            let pos = order.get(path).copied().unwrap_or(usize::MAX);
+            let pos = order.get(path).map_or(usize::MAX, |pos| pos.command);
             let line = pages.of(root, &item);
             Some(((tier, kind, path.len(), pos, line), i, item))
         })

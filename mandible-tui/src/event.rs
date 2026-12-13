@@ -288,6 +288,15 @@ mod tests {
         KeyEvent::new(code, KeyModifiers::NONE)
     }
 
+    fn select_command(app: &mut App, name: &str) {
+        let at = app
+            .rows()
+            .iter()
+            .position(|row| row.name == name && row.kind == crate::tree::RowKind::Command)
+            .unwrap();
+        app.select_index(at);
+    }
+
     #[test]
     fn a_capital_command_letter_does_what_the_small_one_does() {
         let mut app = app();
@@ -381,12 +390,13 @@ mod tests {
         let mut a = app();
         a.expand_selected();
         a.ensure_rows_fresh();
-        a.selected = 1; // "add", a leaf
+        select_command(&mut a, "add");
 
-        // Tree focus: `h` jumps to parent, unaffected by horizontal scroll.
+        // Tree focus: `h` reaches the commands heading, without horizontal scrolling.
         assert_eq!(a.focus, Focus::Tree);
         handle_key(&mut a, key(KeyCode::Char('h')));
-        assert_eq!(a.selected_row().unwrap().name, "git");
+        assert!(a.selected_row().unwrap().name.starts_with("COMMANDS"));
+        assert_eq!(a.selected_path(), Some(vec!["git".to_string()]));
         assert_eq!(a.clamped_detail_hscroll(), 0);
 
         // Detail focus: `l` scrolls horizontally rather than expanding a
@@ -448,7 +458,7 @@ mod tests {
     fn enter_keeps_its_search_meaning_under_print_selection() {
         let mut a = flag_app();
         a.print_selection = true;
-        a.select_index(1); // "commit"
+        select_command(&mut a, "commit");
         a.selected_flag = Some(mandible_core::FlagKey::Long("amend".to_string()));
 
         a.focus_search();
@@ -603,9 +613,9 @@ mod tests {
     fn click_on_chevron_toggles_expand_not_select() {
         let mut a = app();
         a.ensure_rows_fresh();
-        // App::new starts with the root already expanded, so there are 2
-        // rows ("git", "add") to begin with.
-        assert_eq!(a.rows().len(), 2);
+        // The root and its commands section start expanded.
+        let expanded_rows = a.rows().to_vec();
+        assert!(expanded_rows.iter().any(|row| row.name == "add"));
 
         let regions = layout::compute(ratatui::layout::Rect::new(0, 0, 100, 30), Focus::Tree);
         let tree_rect = regions.tree.unwrap();
@@ -645,7 +655,11 @@ mod tests {
             &regions,
         );
         a.ensure_rows_fresh();
-        assert_eq!(a.rows().len(), 2, "clicking again should re-expand");
+        assert_eq!(
+            a.rows(),
+            expanded_rows.as_slice(),
+            "clicking again should re-expand"
+        );
     }
 
     /// Clicking the row that is already selected changes nothing, so it

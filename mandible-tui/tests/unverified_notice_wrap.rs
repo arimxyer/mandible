@@ -30,7 +30,12 @@ fn notice_app(notice: &str) -> App {
     // ASCII set outside a UTF-8 locale, and these tests assert the rounded one.
     app.glyphs = mandible_tui::glyphs::UNICODE;
     app.ensure_rows_fresh();
-    app.move_down();
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.name == "release")
+        .unwrap();
+    app.select_index(at);
     assert_eq!(
         app.selected_path(),
         Some(vec!["apt-ftparchive".to_string(), "release".to_string()])

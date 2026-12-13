@@ -36,7 +36,7 @@ pub fn page_text(node: &CommandNode, width: usize, is_root: bool) -> Option<Vec<
         parent.children_filled = true;
         parent.subcommands.push(node.clone());
         let mut app = App::new(parent.name.clone(), parent);
-        app.select_index(1);
+        app.tree_end();
         app
     };
     app.glyphs = crate::glyphs::UNICODE;

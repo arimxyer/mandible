@@ -1,4 +1,4 @@
-//! Collapsible sections use the detail page's item order.
+//! Direct subcommands come first, then documented items in detail page order.
 
 use super::*;
 
@@ -9,17 +9,14 @@ pub(super) fn push(
     ctx: &Ctx,
     out: &mut Vec<TreeRow>,
 ) {
-    for (section, label, items) in crate::render::item_sections(node, ctx.detail_sort) {
-        let expanded = ctx
-            .headings
-            .get(&(path.to_vec(), section))
-            .copied()
-            .unwrap_or(node.subcommands.is_empty());
-        let heading = TreeRow {
+    let heading = |section, name, default_open, out: &mut Vec<TreeRow>| {
+        let key = (path.to_vec(), section);
+        let expanded = ctx.headings.get(&key).copied().unwrap_or(default_open);
+        out.push(TreeRow {
             kind: RowKind::Heading(section),
-            path: path.to_vec(),
+            path: key.0,
             depth,
-            name: format!("{label} ({})", items.len()),
+            name,
             display_name: None,
             summary: None,
             has_children: true,
@@ -27,9 +24,20 @@ pub(super) fn push(
             children_filled: true,
             pending: false,
             unverified: false,
-        };
-        out.push(heading);
-        if expanded {
+        });
+        expanded
+    };
+    let count = node.subcommands.len();
+    if count > 0 && heading(Section::Commands, format!("COMMANDS ({count})"), true, out) {
+        for child in children_in_order(node, ctx.sorted) {
+            let mut child_path = path.to_vec();
+            child_path.push(child.name.clone());
+            push_plain(child, child_path, depth + 1, ctx, out);
+        }
+    }
+    for (section, label, items) in crate::render::item_sections(node, ctx.detail_sort) {
+        let name = format!("{label} ({})", items.len());
+        if heading(Section::Items(section), name, count == 0, out) {
             for (id, entity) in items {
                 out.push(TreeRow {
                     kind: RowKind::Item(id),

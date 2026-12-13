@@ -21,7 +21,12 @@ fn app_over(child: CommandNode) -> App {
     root.children_filled = true;
     root.subcommands.push(child);
     let mut app = App::new("tool".to_string(), root);
-    app.select_index(1);
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.name == "start")
+        .unwrap();
+    app.select_index(at);
     app
 }
 

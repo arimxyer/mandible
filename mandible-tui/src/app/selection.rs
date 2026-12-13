@@ -1,7 +1,6 @@
 //! Selection identity includes the item within the owning command.
 
 use super::*;
-use crate::tree::RowKind;
 
 pub(super) type RowTarget = (Vec<String>, RowKind);
 
@@ -43,6 +42,33 @@ impl App {
         self.follow_selection();
     }
 
+    /// Keep the expanded row in view and reveal as many children as fit below it.
+    pub(super) fn show_expansion(&mut self) {
+        if self.tree_viewport == 0 || self.tree_wheel_anchor.is_some() {
+            return;
+        }
+        let selected = &self.rows[self.selected];
+        if matches!(selected.kind, RowKind::Heading(Section::Items(_))) {
+            return;
+        }
+        let depth = selected.depth;
+        let shown = self.rows[self.selected + 1..]
+            .iter()
+            .take(self.tree_viewport - 1)
+            .take_while(|row| row.depth > depth)
+            .count();
+        let first = (self.selected + 1 + shown).saturating_sub(self.tree_viewport);
+        self.tree_scroll = self.tree_scroll.max(first);
+    }
+
+    pub(super) fn expand_ancestors(&mut self, path: &[String]) {
+        for depth in 1..path.len() {
+            let parent = path[..depth].to_vec();
+            self.expanded.insert(parent.clone());
+            self.headings.remove(&(parent, Section::Commands));
+        }
+    }
+
     pub(super) fn expand_heading(&mut self) {
         let Some((path, RowKind::Heading(section))) = self.selected_target() else {
             return;
@@ -54,18 +80,27 @@ impl App {
     /// Toggle a chevron without confusing its command and heading rows.
     pub fn toggle_expand_row(&mut self, index: usize) -> Option<Vec<String>> {
         let row = self.rows.get(index)?.clone();
-        match row.kind {
+        let was = self.selected_target();
+        let fill = match row.kind {
             RowKind::Command => self.toggle_expand_path(&row.path),
             RowKind::Heading(section) => {
-                let target = self.selected_target();
                 self.headings.insert((row.path, section), !row.expanded);
                 self.mark_dirty();
-                self.ensure_rows_fresh();
-                self.restore_target(target);
                 None
             }
-            RowKind::Item(_) => None,
+            RowKind::Item(_) => return None,
+        };
+        if row.expanded
+            && index < self.selected
+            && self.rows[index + 1..=self.selected]
+                .iter()
+                .all(|r| r.depth > row.depth)
+        {
+            self.selected = index;
         }
+        self.ensure_rows_fresh();
+        self.settle_selection(was);
+        fill
     }
 
     pub(super) fn restore_target(&mut self, target: Option<RowTarget>) {
@@ -104,7 +139,7 @@ impl App {
                     RowKind::Command
                 }
             }
-            RowKind::Item((section, _)) => RowKind::Heading(section),
+            RowKind::Item((section, _)) => RowKind::Heading(Section::Items(section)),
         };
         self.restore_target(Some((path, parent)));
         self.settle_selection(was);

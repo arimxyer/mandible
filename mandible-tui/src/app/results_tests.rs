@@ -1,6 +1,5 @@
 use super::search_tests::{cmd, prov, type_query, with_flag};
 use super::*;
-use crate::tree::RowKind;
 use crossterm::event::{KeyCode, KeyEvent};
 use ratatui::{backend::TestBackend, style::Modifier, Terminal};
 
@@ -43,9 +42,24 @@ fn result_rows_are_flat_ranked_and_follow_the_chosen_item() {
 }
 
 #[test]
+fn tree_order_places_parent_items_after_their_subcommands() {
+    let mut app = App::new("tool".into(), with_flag(tree(), "squash"));
+    app.focus_search();
+    type_query(&mut app, "squash");
+    app.accept_search();
+    app.sort_focused();
+    let paths: Vec<_> = app.rows().iter().map(|r| r.path.join(" ")).collect();
+    assert_eq!(
+        paths,
+        ["tool group nested", "tool commit", "tool squash", "tool"]
+    );
+}
+
+#[test]
 fn enter_reveals_the_exact_item_then_prints_on_the_next_enter() {
     let mut app = App::new("tool".into(), tree());
     app.print_selection = true;
+    app.toggle_expand_row(1);
     app.focus_search();
     type_query(&mut app, "--squash");
     let down = KeyEvent::from(KeyCode::Down);
@@ -56,11 +70,11 @@ fn enter_reveals_the_exact_item_then_prints_on_the_next_enter() {
     assert_eq!(crate::event::handle_key(&mut app, enter), None);
     assert!(!app.showing_results());
     assert_eq!(app.selected_target(), target);
-    assert_eq!(app.selected_row().unwrap().depth, 4);
+    assert_eq!(app.selected_row().unwrap().depth, 6);
     assert!(app
         .rows()
         .iter()
-        .any(|r| r.kind == RowKind::Heading(1) && r.expanded));
+        .any(|r| r.kind == RowKind::Heading(Section::Items(1)) && r.expanded));
     assert_eq!(
         crate::event::handle_key(&mut app, enter),
         Some(Effect::PrintSelection("tool group nested --squash".into()))

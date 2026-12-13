@@ -363,7 +363,8 @@ fn a_dashed_prefix_works_as_a_prefix_of_the_spelling() {
 #[test]
 fn no_match_shows_a_notice_and_the_hidden_cursor_does_not_move() {
     let mut app = App::new("git".to_string(), git());
-    app.move_down();
+    let at = app.rows().iter().position(|row| row.name == "add").unwrap();
+    app.select_index(at);
     let before = app.selected_path();
     app.focus_search();
     type_query(&mut app, "re");
@@ -398,12 +399,13 @@ fn a_query_that_matches_nothing_from_the_start_keeps_the_tree_behind_the_notice(
 #[test]
 fn typing_never_flashes_the_unfiltered_tree_or_the_notice() {
     let mut app = App::new("git".to_string(), git());
+    let unfiltered_count = app.rows().len();
     app.focus_search();
     for c in "rebase".chars() {
         app.search_input_char(c);
         app.ensure_rows_fresh();
         assert!(!app.no_match());
-        assert!(app.rows().len() < 13, "{:?}", names(&app));
+        assert!(app.rows().len() < unfiltered_count, "{:?}", names(&app));
         assert!(!screen(&app).contains("No matches"));
     }
     assert_eq!(selected_name(&app), "rebase");
@@ -439,9 +441,13 @@ fn enter_keeps_the_chosen_result_and_focuses_the_list() {
 #[test]
 fn esc_while_typing_cancels_and_returns_the_cursor() {
     let mut app = App::new("git".to_string(), git());
-    for _ in 0..5 {
-        app.move_down();
-    }
+    let rows = names(&app);
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.name == "merge-file")
+        .unwrap();
+    app.select_index(at);
     let before = app.selected_path();
     app.focus_search();
     type_query(&mut app, "rebase");
@@ -451,7 +457,7 @@ fn esc_while_typing_cancels_and_returns_the_cursor() {
     assert!(app.active_filter().is_none());
     assert_eq!(app.search_query, "");
     assert_eq!(app.selected_path(), before);
-    assert_eq!(app.rows().len(), 13);
+    assert_eq!(names(&app), rows);
 }
 
 #[test]
@@ -555,9 +561,12 @@ fn equal_matches_jump_to_the_first_in_display_order() {
 #[test]
 fn no_match_while_typing_returns_to_the_row_from_before_the_slash() {
     let mut app = App::new("git".to_string(), git());
-    for _ in 0..3 {
-        app.move_down();
-    }
+    let at = app
+        .rows()
+        .iter()
+        .position(|row| row.name == "commit")
+        .unwrap();
+    app.select_index(at);
     let before = app.selected_path();
     app.focus_search();
     type_query(&mut app, "re");
