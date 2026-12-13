@@ -1599,6 +1599,8 @@ into structured entities.
    qualify; a bare word list under no heading does not.
    In an inline invocation table (S-282), each row repeats the probed path.
    The word after that path names the child. Its operands belong to its own usage.
+   Repeated rows retain each usage. The first summary stays on the child.
+   Later distinct summaries form its description.
 7. A candidate name must match `^[a-z][a-z0-9_.-]*$` with no whitespace,
    and every emitted name must occur literally in the tool's own raw text
    (the existence oracle, §13.1). One narrow reconstruction is permitted

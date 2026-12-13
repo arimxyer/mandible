@@ -1,0 +1,20 @@
+[bless]
+provenance = "agent"
+
+[tool]
+name = "herdr"
+version = "0.9.5"
+platform = "linux-x86_64"
+captured_with = "herdr --help"
+
+[[capture]]
+argv = ["herdr", "--help"]
+stdout = "help.txt"
+
+[contract]
+must_contain_flags = ["--session", "--remote", "--handoff"]
+must_describe_root = ["Launch or attach to the persistent session"]
+
+[xfail]
+broken = true
+reason = "[S-282] The mixed table lists the bare invocation as a child and omits status. Keep the bare row on the root and read command rows with alternative operands."

@@ -478,12 +478,10 @@ pub(super) fn parse_for_command(
         }
         None => parse_body(&raw, profile, tool_name, &std::collections::HashSet::new()),
     };
-    if let Some((_, mut usages)) = inline {
+    if let Some((_, mut forms)) = inline {
         for child in &mut parsed.subcommands {
-            if let Some(mut forms) = usages.remove(child.name.as_str()) {
-                child.invocation_attested = true;
-                forms.append(&mut child.usage);
-                child.usage = forms;
+            if let Some(rows) = forms.remove(child.name.as_str()) {
+                rows.attach(child);
             }
         }
     }

@@ -1493,6 +1493,83 @@ mod tests {
     }
 
     #[test]
+    fn an_inline_parent_keeps_the_children_named_in_usage() {
+        let page = "Usage: tool [options]\n\
+                    \x20      tool list\n\
+                    \x20      tool server stop\n\
+                    \x20      tool server reload-config\n\n\
+                    Advanced commands:\n  tool server  Run as a server\n";
+        let node = build_node("tool", page, None, "tool", &[]);
+        let server = node
+            .subcommands
+            .iter()
+            .find(|n| n.name == "server")
+            .unwrap();
+        assert_eq!(
+            server.summary.as_ref().map(Text::as_str),
+            Some("Run as a server")
+        );
+        assert_eq!(server.usage[0].as_str(), "tool server");
+        let [stop, reload] = server.subcommands.as_slice() else {
+            panic!("expected both server commands: {:?}", server.subcommands);
+        };
+        assert_eq!(stop.name, "stop");
+        assert_eq!(reload.name, "reload-config");
+        assert_eq!(stop.usage[0].as_str(), "tool server stop");
+        assert_eq!(reload.usage[0].as_str(), "tool server reload-config");
+        assert!(!stop.heading_attested && !reload.heading_attested);
+    }
+
+    #[test]
+    fn two_inline_forms_keep_the_first_summary_and_the_second_description() {
+        let page = "Commands:\n  tool run <x>  Run a job\n  tool run [x]  Use the default job\n";
+        let node = build_node("tool", page, None, "tool", &[]);
+        let [run] = node.subcommands.as_slice() else {
+            panic!("expected one run command: {:?}", node.subcommands);
+        };
+        assert_eq!(run.name, "run");
+        assert_eq!(run.summary.as_ref().map(Text::as_str), Some("Run a job"));
+        assert_eq!(
+            run.description.as_ref().map(Text::as_str),
+            Some("Use the default job")
+        );
+        assert_eq!(
+            run.usage.iter().map(Text::as_str).collect::<Vec<_>>(),
+            ["tool run <x>", "tool run [x]"]
+        );
+    }
+
+    #[test]
+    fn nonadjacent_inline_forms_keep_wrapped_prose_and_skip_duplicate_summaries() {
+        let raw = "Usage: tool <command>\n\nCommands:\n\
+                   \x20 tool run <x>  Run the named job\n\
+                   \x20 tool list     List jobs\n\
+                   \x20 tool run [x]  Run the default job\n\
+                   \x20               if no name is given\n\
+                   \x20 tool run      Run the named job\n";
+        let node = build_node("tool", raw, None, "tool", &[]);
+        let [run, list] = node.subcommands.as_slice() else {
+            panic!("expected only run and list: {:?}", node.subcommands);
+        };
+        assert_eq!(run.name, "run");
+        assert_eq!(
+            run.summary.as_ref().map(Text::as_str),
+            Some("Run the named job")
+        );
+        assert_eq!(
+            run.description.as_ref().map(Text::as_str),
+            Some("Run the default job if no name is given")
+        );
+        assert_eq!(
+            run.usage.iter().map(Text::as_str).collect::<Vec<_>>(),
+            ["tool run <x>", "tool run [x]", "tool run"]
+        );
+        assert_eq!(list.name, "list");
+        assert_eq!(list.summary.as_ref().map(Text::as_str), Some("List jobs"));
+        assert!(list.description.is_none());
+    }
+
+    #[test]
     fn build_node_from_tar_fixture_has_flags_and_confidence() {
         let raw = fixture("tar_help.stdout");
         let node = build_node("tar", &raw, None, "tar", &[]);

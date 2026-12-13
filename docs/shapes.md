@@ -6298,6 +6298,6 @@ entry's `tools` field and nothing else. It does not get a new entry.
       Commands
         cf auth activate <name> [dir]  Bind a named auth profile to a directory
         cf auth login                  Authenticate with Cloudflare
-- tools: cf
-- handling: Each row repeats the probed path under a command heading. The column gap separates each invocation from its summary. A wrapped line continues that summary. The child keeps the invocation as its usage. Fixture: `corpus/cf/1.1.0`.
+- tools: cf, herdr, gprofng, wrangler
+- handling: Each row repeats the probed path under a command heading. The column gap separates each invocation from its summary. A wrapped line continues that summary. As in S-211, the child keeps each usage and the first summary. Later distinct summaries become its description. Fixture: `corpus/cf/1.1.0`.
 - fleet: The capture contains 142 root commands and nine commands under `auth`.

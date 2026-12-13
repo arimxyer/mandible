@@ -3,12 +3,61 @@
 
 use super::*;
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 struct Row<'a> {
     name: &'a str,
     usage: &'a str,
     description: &'a str,
+}
+
+#[derive(Default)]
+pub(super) struct Forms {
+    usage: Vec<Text>,
+    extra: Vec<Text>,
+}
+
+impl Forms {
+    fn record(&mut self, row: &Row<'_>, lines: &[&str]) {
+        // The ordinary command scanner keeps only the first row for a name.
+        // Keep the later rows' prose with their forms, as in S-211.
+        if !self.usage.is_empty() {
+            let baseline = leading_whitespace(lines[0]);
+            let mut prose = Cow::Borrowed(row.description);
+            for line in &lines[1..] {
+                if line.trim().is_empty() || leading_whitespace(line) <= baseline {
+                    break;
+                }
+                prose.to_mut().push(' ');
+                prose.to_mut().push_str(line.trim());
+            }
+            self.extra.push(Text::sanitize(&prose));
+        }
+        self.usage.push(Text::sanitize(row.usage));
+    }
+
+    pub(super) fn attach(mut self, child: &mut CommandNode) {
+        child.invocation_attested = true;
+        self.usage.append(&mut child.usage);
+        child.usage = self.usage;
+        if self.extra.is_empty() {
+            return;
+        }
+        let mut seen = HashSet::new();
+        seen.extend(child.summary.iter().map(Text::as_str));
+        let mut prose = String::new();
+        for text in child.description.iter().chain(&self.extra) {
+            if !text.is_empty() && seen.insert(text.as_str()) {
+                if !prose.is_empty() {
+                    prose.push('\n');
+                }
+                prose.push_str(text.as_str());
+            }
+        }
+        if !prose.is_empty() {
+            child.description = Some(Text::sanitize(&prose));
+        }
+    }
 }
 
 fn placeholder(word: &str) -> bool {
@@ -76,7 +125,7 @@ pub(super) fn normalize<'a>(
     tool_name: Option<&str>,
     words: &[String],
     profile: Option<&FrameworkProfile>,
-) -> Option<(String, HashMap<&'a str, Vec<Text>>)> {
+) -> Option<(String, HashMap<&'a str, Forms>)> {
     let name = tool_name?;
     if !raw.lines().any(|line| {
         line.starts_with(char::is_whitespace) && starts_with_tool_name(line.trim_start(), name)
@@ -126,7 +175,7 @@ pub(super) fn normalize<'a>(
         return None;
     }
     let mut out = String::with_capacity(raw.len());
-    let mut usages: HashMap<&str, Vec<Text>> = HashMap::with_capacity(replacements.len());
+    let mut forms: HashMap<&str, Forms> = HashMap::with_capacity(replacements.len());
     let mut replacements = replacements.into_iter().peekable();
     for (at, line) in lines.iter().enumerate() {
         if let Some((_, row)) = replacements.peek().filter(|(i, _)| *i == at) {
@@ -135,10 +184,7 @@ pub(super) fn normalize<'a>(
             out.push_str(row.name);
             out.push_str("  ");
             out.push_str(row.description);
-            usages
-                .entry(row.name)
-                .or_default()
-                .push(Text::sanitize(row.usage));
+            forms.entry(row.name).or_default().record(row, &lines[at..]);
             replacements.next();
         } else {
             if synopsis == Some(at) {
@@ -148,5 +194,5 @@ pub(super) fn normalize<'a>(
         }
         out.push('\n');
     }
-    Some((out, usages))
+    Some((out, forms))
 }

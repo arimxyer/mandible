@@ -281,8 +281,8 @@ fn dispatch_forms(
         .then_some(others)
 }
 
-/// Add a node per verb to `subcommands` (names already present are kept
-/// untouched). `usage` is the parsed usage entries. `None` when no verbs
+/// Add a node per verb. An inline table can name the parent alone while
+/// the usage forms name its children. `None` when no verbs
 /// were read or a form that is neither a verb's nor a dispatch form remains;
 /// otherwise the dispatch forms.
 ///
@@ -357,7 +357,13 @@ fn recover_forms(
                 || !n.usage.is_empty()
                 || !n.entities.is_empty()
         };
-        if listed.is_some_and(|k| carries_forms(&subcommands[k]))
+        let keep_listed = listed.is_some_and(|k| carries_forms(&subcommands[k]));
+        let can_lift_children = lift
+            && listed.is_some_and(|k| {
+                let n = &subcommands[k];
+                n.invocation_attested && n.heading_attested && n.subcommands.is_empty()
+            });
+        if (keep_listed && !can_lift_children)
             || (listed.is_none() && subcommands.len() >= MAX_RECOVERED_ENTRIES)
             || !token_occurs_literally(raw, &verb)
         {
@@ -368,6 +374,7 @@ fn recover_forms(
             lift_verbs_of(&mut node, tool_name, raw);
         }
         match listed {
+            Some(k) if keep_listed => subcommands[k].subcommands = node.subcommands,
             Some(k) => {
                 subcommands[k].usage = node.usage;
                 subcommands[k].entities = node.entities;
