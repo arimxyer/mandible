@@ -282,18 +282,7 @@ fn entity_lines(
             // One space past the head, or the column — whichever is
             // further right. They coincide for every row whose head fits.
             let start = column.max(prefix_width + 1);
-            let first = text_width.checked_sub(start).and_then(|room| {
-                // Never let the head's own line swallow a later
-                // enumerated item's opening token (spec §16): cap the
-                // room to the offset of the first enumerator break, if
-                // any, so `wrap_description` below still gets to start
-                // that item on its own line.
-                let room = match enumerator_breaks(&remainder).first() {
-                    Some(&cut) => room.min(display_width(&remainder[..cut])),
-                    None => room,
-                };
-                leading_words(&remainder, room)
-            });
+            let first = first_description_line(&remainder, text_width, start);
             if let Some((first_chunk, rest)) = first {
                 first_line_spans.push(Span::raw(" ".repeat(start - prefix_width)));
                 first_line_spans.push(Span::styled(first_chunk, desc_style));
@@ -534,6 +523,20 @@ pub(super) fn choice_detail_lines(
 /// The words of `text` that fit in `width` display columns, and what is
 /// left of it — `None` when not even the first word fits.
 ///
+/// Keep later enumerated items for `wrap_description` to start on their
+/// own line, even when the first line has room for more words.
+pub(super) fn first_description_line(
+    text: &str,
+    width: usize,
+    start: usize,
+) -> Option<(String, String)> {
+    let room = width.checked_sub(start)?;
+    let room = enumerator_breaks(text)
+        .first()
+        .map_or(room, |&cut| room.min(display_width(&text[..cut])));
+    leading_words(text, room)
+}
+
 /// The greedy first line of a description whose head pushed it right
 /// (spec §9.3). A word too wide for the room beside the head is not broken
 /// there: `None` sends the whole description to the next line, where the

@@ -7,10 +7,15 @@ USAGE ────────────────────────�
   $ corepack <command>
 
 
+▸ COMMANDS (7) ─────────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   command
 
 === corepack cache ===
+▾ COMMANDS (1) ─────────────────────────────────────────────────────────────
+clean  Cleans Corepack cache
 
 === corepack cache clean ===
 Cleans Corepack cache

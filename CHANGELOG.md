@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Search warns when the background reader refuses commands at its 4096-command limit; opening those commands still reads them.
 - Documented flags, positionals, modifiers, and environment variables have collapsible tree sections and single-item detail pages with their recorded metadata.
 - The tree lists subcommands first under an open `COMMANDS` heading. Fold it to reach flags and positionals.
+- The detail page previews direct subcommands and their summaries when the tree hides them. Press `c` or click the page's `COMMANDS` heading to show or hide them for that command.
 - Both panes mark hidden rows on their borders, including search results; `--no-mouse` or `[ui] mouse = false` disables mouse capture and input in both screen modes.
 
 ### Changed

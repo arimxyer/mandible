@@ -3,6 +3,9 @@ USAGE ────────────────────────�
   jmod (create|extract|list|describe|hash) <OPTIONS> <jmod-file>
 
 
+▸ COMMANDS (5) ─────────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   jmod-file
 

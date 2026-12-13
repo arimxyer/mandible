@@ -3,6 +3,9 @@ USAGE ────────────────────────�
   btrfs [global] <group> [<group>...] <command> [<args>]
 
 
+▸ COMMANDS (17) ────────────────────────────────────────────────────────────
+
+
 POSITIONALS (3) ────────────────────────────────────────────────────────────
   group
   command
@@ -23,6 +26,12 @@ Options for the main command only ───────────────�
     --version          print version string
 
 === btrfs balance ===
+▾ COMMANDS (5) ─────────────────────────────────────────────────────────────
+start   Balance chunks across the devices
+pause   Pause running balance
+cancel  Cancel running or paused balance
+resume  Resume interrupted balance
+status  Show status of running or paused balance
 
 === btrfs balance start ===
 Balance chunks across the devices
@@ -43,6 +52,16 @@ Show status of running or paused balance
 Check structural integrity of a filesystem (unmounted).
 
 === btrfs device ===
+▾ COMMANDS (8) ─────────────────────────────────────────────────────────────
+add      Add one or more devices to a mounted filesystem.
+delete   Remove a device from a filesystem
+remove   Remove a device from a filesystem
+replace  Replace a device (alias of "btrfs replace")
+scan     Scan or forget (unregister) devices of btrfs filesystems
+ready    Check and wait until a group of devices of a filesystem is ready
+         for mount
+stats    Show device IO error statistics
+usage    Show detailed information about internal allocations in devices.
 
 === btrfs device add ===
 Add one or more devices to a mounted filesystem.
@@ -69,6 +88,16 @@ Show device IO error statistics
 Show detailed information about internal allocations in devices.
 
 === btrfs filesystem ===
+▾ COMMANDS (9) ─────────────────────────────────────────────────────────────
+df          Show space usage information for a mount point
+du          Summarize disk usage of each file.
+show        Show the structure of a filesystem
+sync        Force a sync on a filesystem
+defragment  Defragment a file or a directory
+resize      Resize a filesystem
+label       Get or change the label of a filesystem
+usage       Show detailed information about internal filesystem usage .
+mkswapfile  Create a new file that's suitable and formatted as a swapfile.
 
 === btrfs filesystem df ===
 Show space usage information for a mount point
@@ -98,6 +127,17 @@ Show detailed information about internal filesystem usage .
 Create a new file that's suitable and formatted as a swapfile.
 
 === btrfs inspect-internal ===
+▾ COMMANDS (9) ─────────────────────────────────────────────────────────────
+inode-resolve     Get file system paths for the given inode
+logical-resolve   Get file system paths for the given logical address
+subvolid-resolve  Get file system paths for the given subvolume ID.
+rootid            Get tree ID of the containing subvolume of path.
+map-swapfile      Print physical offset of first block and resume offset if
+                  file is suitable as swapfile
+min-dev-size      Get the minimum size the device can be shrunk to
+dump-tree         Dump tree structures from a given device
+dump-super        Dump superblock from a device in a textual form
+tree-stats        Print various stats for trees
 
 === btrfs inspect-internal inode-resolve ===
 Get file system paths for the given inode
@@ -128,6 +168,11 @@ Dump superblock from a device in a textual form
 Print various stats for trees
 
 === btrfs property ===
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+get   Get a property value of a btrfs object
+set   Set a property on a btrfs object
+list  Lists available properties with their descriptions for the given
+      object
 
 === btrfs property get ===
 Get a property value of a btrfs object
@@ -139,6 +184,15 @@ Set a property on a btrfs object
 Lists available properties with their descriptions for the given object
 
 === btrfs qgroup ===
+▾ COMMANDS (7) ─────────────────────────────────────────────────────────────
+assign       Assign SRC as the child qgroup of DST.
+remove       Remove the relation between child qgroup SRC from DST.
+create       Create a subvolume quota group.
+clear-stale  Clear all stale qgroups (level 0/subvolid), without a
+             subvolume.
+destroy      Destroy a quota group.
+show         List subvolume quota groups.
+limit        Set the limits a subvolume quota group.
 
 === btrfs qgroup assign ===
 Assign SRC as the child qgroup of DST.
@@ -162,6 +216,11 @@ List subvolume quota groups.
 Set the limits a subvolume quota group.
 
 === btrfs quota ===
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+enable   Enable subvolume quota support for a filesystem.
+disable  Disable subvolume quota support for a filesystem.
+rescan   Trash all qgroup numbers and scan the metadata again with the
+         current config.
 
 === btrfs quota enable ===
 Enable subvolume quota support for a filesystem.
@@ -177,6 +236,11 @@ config.
 Receive subvolumes from a stream
 
 === btrfs replace ===
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+start   Replace device of a btrfs filesystem.
+status  Print status and progress information of a running device replace
+        operation
+cancel  Cancel a running device replace operation.
 
 === btrfs replace start ===
 Replace device of a btrfs filesystem.
@@ -188,6 +252,22 @@ Print status and progress information of a running device replace operation
 Cancel a running device replace operation.
 
 === btrfs rescue ===
+▾ COMMANDS (8) ─────────────────────────────────────────────────────────────
+chunk-recover          Recover the chunk tree by scanning the devices one by
+                       one.
+super-recover          Recover bad superblocks from good copies
+zero-log               Clear the tree log. Usable if it's corrupted and
+                       prevents mount.
+fix-device-size        Re-align device and super block sizes. Usable if
+                       newer kernel refuse to mount it due to mismatch super
+                       size
+create-control-device  Create /dev/btrfs-control (see 'CONTROL DEVICE' in
+                       btrfs(5))
+clear-ino-cache        remove leftover items pertaining to the deprecated
+                       inode cache feature
+clear-space-cache      completely remove the v1 or v2 free space cache
+clear-uuid-tree        Delete uuid tree so that kernel can rebuild it at
+                       mount time
 
 === btrfs rescue chunk-recover ===
 Recover the chunk tree by scanning the devices one by one.
@@ -218,6 +298,12 @@ Delete uuid tree so that kernel can rebuild it at mount time
 Try to restore files from a damaged filesystem (unmounted)
 
 === btrfs scrub ===
+▾ COMMANDS (5) ─────────────────────────────────────────────────────────────
+start   Start a new scrub. If a scrub is already running, the new one fails.
+cancel  Cancel a running scrub
+resume  Resume previously canceled or interrupted scrub
+status  Show status of running or finished scrub
+limit   Show or set scrub limits on devices of the given filesystem.
 
 === btrfs scrub start ===
 Start a new scrub. If a scrub is already running, the new one fails.
@@ -238,6 +324,18 @@ Show or set scrub limits on devices of the given filesystem.
 Send the subvolume(s) to stdout.
 
 === btrfs subvolume ===
+▾ COMMANDS (9) ─────────────────────────────────────────────────────────────
+create       Create subvolume(s)
+delete       Delete subvolume(s)
+list         List subvolumes and snapshots in the filesystem.
+snapshot
+get-default  Get the default subvolume of a filesystem
+set-default  Set the default subvolume of the filesystem mounted as default.
+find-new     List the recently modified files in a filesystem
+show         Show more information about the subvolume (UUIDs, generations,
+             times, snapshots)
+sync         Wait until given subvolume(s) are completely removed from the
+             filesystem.
 
 === btrfs subvolume create ===
 Create subvolume(s)

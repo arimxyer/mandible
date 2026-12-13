@@ -217,6 +217,7 @@ The other headings follow the detail page's order and open by default only on le
 Expanding a selected command brings its children into view while keeping the selection visible.
 Selecting an item shows its spelling, description, and recorded metadata.
 Selecting a command or heading shows the complete command page.
+The page previews direct subcommands when the tree hides them (§9.3).
 
 **Interaction model.**
 
@@ -230,6 +231,7 @@ Selecting a command or heading shows the complete command page.
 | `/` | Open the search box with the retained keyword. Enter in the box reveals the selected result's tree row |
 | `Esc` | Close help, return sideways scroll to column zero, or cancel search. Cancellation restores the tree cursor from before `/` |
 | `Tab` | Move focus between tree and detail pane (detail pane scrolls with `↑↓`). In the search box, take the dim suggestion (§10). In the `?` pop-up, switch between its keys and settings tabs (§9.5) |
+| `c` | Open or fold `COMMANDS` on the detail page without changing the tree |
 | `t` | Verbatim view: show the tool's own `--help` output, the bytes this node was parsed from, instead of the parse |
 | `f` | Switch between the inline area and the full screen. The inline area returns to the same rows |
 | `w` | Wrap or scroll sideways in the view on screen (§9.4). Each view keeps its own state |
@@ -1963,7 +1965,8 @@ pane.
     nothing is written to disk. It is reused while the page key is equal:
     the selected path, the tree version, the pane width, whether the view
     wraps, the pane height, the palette, the glyph set, whether the description
-    previews, and the search-selected flag. The tree version moves on every
+    previews, whether the command list is open, and the search-selected flag.
+    The tree version moves on every
     write to the tree, because the tree can only be written through
     `TreeStore`, whose write access takes a new version from a process-wide
     counter, so no two trees or writes share one. Debug builds also rebuild
@@ -2135,7 +2138,7 @@ drawn given a terminal that cannot be trusted to support any of it.
 | Section heading (`DESCRIPTION`, `FLAGS`) | Its own rule's shade exactly, never bolder (§9.3) |
 | Group divider | One step below the section heading, label and rule alike (§9.3) |
 | Description preview pointer (§9.3 rule 19) | The section heading's grey; the rows above it are drawn as in the full text |
-| **Flag spelling** | **Accent**, the payload the user came for |
+| **Flag spelling or command name in the detail list** | **Accent** |
 | Value placeholder (`<FILE>`) | Muted italic |
 | Negation notation (`[no-]` in `--[no-]name`, a leading `[!]`) | Muted; the names around it keep the spelling's accent |
 | Flag description | Default foreground |
@@ -2152,7 +2155,7 @@ drawn given a terminal that cannot be trusted to support any of it.
 
 | Role | Colors |
 |---|---|
-| `accent` | Flag spellings, the focused pane border, the selected name, key names in the `?` pop-up, the tab on show |
+| `accent` | Flag spellings, detail list command names, the focused pane border, the selected name, key names in the `?` pop-up, the tab on show |
 | `warning` | Low confidence, `unverified`, notices in the footer, and the problem notices of a page and of the verbatim view (§16) |
 | `muted` | Muted text, including value placeholders and the pop-up's disabled rows |
 | `section` | Section headings, label and rule, and the first fade row of a description preview |
@@ -2246,9 +2249,15 @@ sections.
 **Rules.**
 
 1. The right pane is one scrollable document of sections, rendered in this
-   order and only when non-empty: `DESCRIPTION`, `USAGE`, `POSITIONALS`,
-   `FLAGS`, `MODIFIERS`, `ENVIRONMENT`, `EXAMPLES`. A long command
-   description moves to the end (rule 19).
+   order and only when non-empty: `DESCRIPTION`, `USAGE`, `COMMANDS`,
+   `POSITIONALS`, `FLAGS`, `MODIFIERS`, `ENVIRONMENT`, `EXAMPLES`.
+   A long command description moves to the end (rule 19).
+   `COMMANDS` lists direct children with their full summaries.
+   The list opens when the tree command or its `COMMANDS` heading is folded,
+   or when search results replace the tree. Otherwise only the heading appears.
+   Scrolling the tree does not change this default.
+   Pressing `c` or clicking the page heading overrides it for that command path
+   until exit. The preview uses existing child data and requests no probes.
 2. Empty sections do not render, and list-section headers carry a count:
    `FLAGS (41)`, `MODIFIERS (17)`.
 3. Spellings collapse to one row: `-h, -?, -help, --help` is a single
@@ -3599,6 +3608,10 @@ maintainer rulings that resolved a design tension, recorded here so neither
 is re-litigated.
 
 ### Maintainer decisions, recorded so they are not re-litigated
+
+**Preview hidden children on the command page (2026-12-13).**
+The tree provides navigation. The page lets readers compare the next level
+without opening a branch. Each pane can fold its command list independently.
 
 **Subcommands have their own heading (2026-12-13).**
 The open `COMMANDS` heading precedes the item headings at every level.

@@ -69,6 +69,11 @@ fn context_hints(app: &App) -> Vec<String> {
         !app.hit_marks().query.is_empty() && !app.no_match() && app.selected_entity().is_none(),
         app.focus == crate::app::Focus::Search,
     );
+    if app.detail_commands_y.get().is_some() && app.focus != crate::app::Focus::Search {
+        if let Some(at) = all.iter().position(|hint| hint == "Tab pane") {
+            all.insert(at, "c commands".to_string());
+        }
+    }
     if app.showing_results() {
         all.retain(|hint| {
             !hint.starts_with(app.glyphs.arrows_horizontal) && !hint.starts_with("Enter ")

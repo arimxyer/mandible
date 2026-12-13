@@ -4,6 +4,9 @@ USAGE ────────────────────────�
   ip [ -force ] -batch filename
 
 
+▸ COMMANDS (31) ────────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   COMMAND
 
@@ -84,6 +87,17 @@ USAGE ────────────────────────�
    ip link property add dev DEVICE [ altname NAME .. ]
    ip link property del dev DEVICE [ altname NAME .. ]
    ip link help [ TYPE ]
+
+
+▾ COMMANDS (8) ─────────────────────────────────────────────────────────────
+add
+delete
+set
+show
+xstats
+afstats
+property
+help
 
 
 POSITIONALS (1) ────────────────────────────────────────────────────────────
@@ -199,6 +213,11 @@ POSITIONALS (1) ─────────────────────�
 USAGE ──────────────────────────────────────────────────────────────────────
   ip link property add dev DEVICE [ altname NAME .. ]
   ip link property del dev DEVICE [ altname NAME .. ]
+
+
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+add
+del
 
 === ip link property add ===
 USAGE ──────────────────────────────────────────────────────────────────────

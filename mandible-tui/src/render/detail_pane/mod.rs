@@ -1,5 +1,5 @@
 //! The detail pane: a breadcrumb header over one scrollable document of
-//! sections, in order, skipping empty ones: `DESCRIPTION`, `USAGE`,
+//! sections, in order, skipping empty ones: `DESCRIPTION`, `USAGE`, `COMMANDS`,
 //! `POSITIONALS`, `FLAGS`, `MODIFIERS`, `ENVIRONMENT`, `EXAMPLES` (spec
 //! §9.3), then a long description's full text. The list sections share
 //! one loop over [`LIST_SECTIONS`]; [`mandible_core::Entity::group`]
@@ -11,6 +11,7 @@
 //! scroll to an exact line index (spec §10). `Wrap` stays on only as a
 //! defensive fallback against unclipped text (spec §9).
 mod bare;
+mod commands;
 mod description_preview;
 mod edges;
 mod entity;
@@ -97,6 +98,7 @@ fn render_impl(frame: &mut Frame, area: Rect, app: &App, cached: bool) {
     let inner = block.inner(area);
     frame.render_widget(block, area);
     app.set_flag_scroll_shown(None);
+    app.detail_commands_y.set(None);
 
     if inner.width == 0 || inner.height == 0 {
         return;
@@ -162,22 +164,7 @@ fn render_impl(frame: &mut Frame, area: Rect, app: &App, cached: bool) {
         app.glyphs,
         app,
     );
-    // Clamps `↓` to the document's end; search-selected flags scroll to an
-    // exact pre-wrapped line index (spec §10), else the user's own scroll.
-    app.set_detail_extent(built.lines.len(), inner.height as usize);
-    let scroll = match built.target_flag_line {
-        Some(line) => {
-            let target = target_scroll(&built, line, inner.height as usize);
-            app.set_flag_scroll_shown(Some(target));
-            target
-        }
-        None => app.clamped_detail_scroll(),
-    };
-    let extent = (built.lines.len(), inner.height as usize);
-    let follow = built.target_flag_line.is_some();
-    let scroll = keep_top_row(app, &built, extent, follow, scroll);
-    let scroll = settle_scroll(app, &built.items, extent, width, follow, scroll);
-    note_top_row(app, &built, scroll);
+    let scroll = page_scroll(app, &built, inner);
     draw_page(frame, inner, app, (&built.lines, &built.rules), scroll);
     app.set_page_matches(built.matches.clone());
     draw_match_bars(frame, inner, app, &built.matches, scroll);
@@ -227,21 +214,8 @@ fn render_parsed_cached(frame: &mut Frame, area: Rect, inner: Rect, app: &App, n
             }
         }
     };
-    let height = inner.height as usize;
-    app.set_detail_extent(built.lines.len(), height);
-    let scroll = match built.target_flag_line {
-        Some(line) => {
-            let target = target_scroll(&built, line, height);
-            app.set_flag_scroll_shown(Some(target));
-            target
-        }
-        None => app.clamped_detail_scroll(),
-    };
-    let extent = (built.lines.len(), height);
-    let follow = built.target_flag_line.is_some();
-    let scroll = keep_top_row(app, &built, extent, follow, scroll);
-    let scroll = settle_scroll(app, &built.items, extent, width, follow, scroll);
-    note_top_row(app, &built, scroll);
+    let height = usize::from(inner.height);
+    let scroll = page_scroll(app, &built, inner);
     if windowable && app.parsed_wraps() {
         let start = scroll.min(built.lines.len());
         let end = (start + height).min(built.lines.len());
@@ -253,6 +227,40 @@ fn render_parsed_cached(frame: &mut Frame, area: Rect, inner: Rect, app: &App, n
     app.set_page_matches(built.matches.clone());
     draw_match_bars(frame, inner, app, &built.matches, scroll);
     draw_edge_markers(frame, area, app);
+}
+
+/// Record the heading's screen row only after search, sorting and reflow
+/// have settled the document's scroll offset.
+fn page_scroll(app: &App, built: &BuiltLines, inner: Rect) -> usize {
+    let height = usize::from(inner.height);
+    let extent = (built.lines.len(), height);
+    app.set_detail_extent(extent.0, height);
+    let scroll = match built.target_flag_line {
+        Some(line) => {
+            let target = target_scroll(built, line, height);
+            app.set_flag_scroll_shown(Some(target));
+            target
+        }
+        None => app.clamped_detail_scroll(),
+    };
+    let follow = built.target_flag_line.is_some();
+    let scroll = keep_top_row(app, built, extent, follow, scroll);
+    let scroll = settle_scroll(
+        app,
+        &built.items,
+        extent,
+        inner.width.into(),
+        follow,
+        scroll,
+    );
+    note_top_row(app, built, scroll);
+    let heading = built
+        .commands_line
+        .and_then(|line| line.checked_sub(scroll))
+        .filter(|&offset| offset < height)
+        .map(|offset| inner.y + offset as u16);
+    app.detail_commands_y.set(heading);
+    scroll
 }
 
 /// Where to scroll so a search-selected entity is on screen (spec §10:
@@ -553,6 +561,7 @@ struct EntryRow {
 /// landed, if any.
 pub(crate) struct BuiltLines {
     lines: Vec<Line<'static>>,
+    commands_line: Option<usize>,
     /// The line index [`Flag`] `app.selected_flag` starts at, if it was
     /// found on `node`.
     target_flag_line: Option<usize>,
@@ -600,6 +609,27 @@ fn page_notice(node: &CommandNode, app: &App) -> Option<(&'static str, Style)> {
     }
 }
 
+fn push_intro(page: &mut Page, node: &CommandNode, text_width: usize, app: &App) {
+    if let Some(summary) = &node.summary {
+        mark(page.items, page.lines.len());
+        for chunk in wrap_words(summary.as_str(), text_width) {
+            page.lines.push(Line::from(Span::styled(
+                chunk,
+                Style::default().add_modifier(ratatui::style::Modifier::BOLD),
+            )));
+        }
+    }
+    // Aliases belong below the summary, not in the command's name (S-167).
+    if !node.aliases.is_empty() {
+        mark(page.items, page.lines.len());
+        page.lines
+            .push(Line::from(format!("alias: {}", node.aliases.join(", "))));
+    }
+    if let Some((notice, notice_style)) = page_notice(node, app) {
+        push_notice(page, notice, notice_style, text_width);
+    }
+}
+
 fn build_lines(
     node: &CommandNode,
     width: usize,
@@ -623,35 +653,12 @@ fn build_lines(
     let text_width = if wrap { width } else { NO_WRAP };
     app.set_detail_hextent(0, width);
 
-    if let Some(summary) = &node.summary {
-        mark(&mut items, lines.len());
-        for chunk in wrap_words(summary.as_str(), text_width) {
-            lines.push(Line::from(Span::styled(
-                chunk,
-                Style::default().add_modifier(ratatui::style::Modifier::BOLD),
-            )));
-        }
-    }
-
-    // S-167 (docs/design.md §16): the node's own short prefix (`g` for
-    // `gdbserver`) is kept as `CommandNode::aliases`, never as a second
-    // display spelling, so it renders nowhere unless something reads this
-    // field. A one-line subtitle right under the summary is the smallest
-    // surface that still makes it reachable without touching the commands
-    // tree's own row layout (spec §9.1).
-    if !node.aliases.is_empty() {
-        mark(&mut items, lines.len());
-        lines.push(Line::from(format!("alias: {}", node.aliases.join(", "))));
-    }
-
-    if let Some((notice, notice_style)) = page_notice(node, app) {
-        let mut page = Page {
-            lines: &mut lines,
-            items: &mut items,
-            rules: &mut rules,
-        };
-        push_notice(&mut page, notice, notice_style, text_width);
-    }
+    let mut page = Page {
+        lines: &mut lines,
+        items: &mut items,
+        rules: &mut rules,
+    };
+    push_intro(&mut page, node, text_width, app);
 
     // A description that fills most of the pane previews at the top and
     // is drawn in full as the last section (see `description_preview`).
@@ -669,11 +676,6 @@ fn build_lines(
     let mut gap = SECTION_BLANKS;
     let mut full_description = None;
     if let Some(body) = description {
-        let mut page = Page {
-            lines: &mut lines,
-            items: &mut items,
-            rules: &mut rules,
-        };
         if preview {
             push_preview(&mut page, &body, (width, palette, glyphs), pane_height);
             full_description = Some(body);
@@ -686,13 +688,18 @@ fn build_lines(
 
     if !node.usage.is_empty() {
         let blanks = std::mem::replace(&mut gap, SECTION_BLANKS);
+        push_usage(page, node, (width, text_width), (palette, glyphs), blanks);
+    }
+
+    let commands_line = (!node.subcommands.is_empty()).then(|| {
         let page = Page {
             lines: &mut lines,
             items: &mut items,
             rules: &mut rules,
         };
-        push_usage(page, node, (width, text_width), (palette, glyphs), blanks);
-    }
+        let blanks = std::mem::replace(&mut gap, SECTION_BLANKS);
+        commands::push_commands(page, node, width, app, blanks, app.detail_commands_open())
+    });
 
     // The four list sections, in spec §9.3's order, from one loop. An
     // empty section renders nothing at all — not a heading over blank
@@ -774,6 +781,7 @@ fn build_lines(
 
     BuiltLines {
         lines,
+        commands_line,
         target_flag_line,
         rows,
         ids,
@@ -4544,3 +4552,6 @@ mod bare_tests;
 
 #[cfg(test)]
 mod values_mark_tests;
+
+#[cfg(test)]
+mod commands_tests;

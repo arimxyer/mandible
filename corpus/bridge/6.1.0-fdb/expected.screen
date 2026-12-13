@@ -4,6 +4,9 @@ USAGE ────────────────────────�
   bridge [ -force ] -batch filename
 
 
+▸ COMMANDS (5) ─────────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   COMMAND
 
@@ -34,6 +37,16 @@ USAGE ────────────────────────�
   bridge fdb flush dev DEV [ brport DEV ] [ vlan VID ] [ self ] [ master ] [
       [no]permanent | [no]static | [no]dynamic ] [ [no]added_by_user ] [
       [no]extern_learn ] [ [no]sticky ] [ [no]offloaded ]
+
+
+▾ COMMANDS (7) ─────────────────────────────────────────────────────────────
+add
+append
+del
+replace
+show
+get
+flush
 
 === bridge fdb add ===
 USAGE ──────────────────────────────────────────────────────────────────────

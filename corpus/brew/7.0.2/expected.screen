@@ -8,6 +8,9 @@ USAGE ────────────────────────�
   brew uninstall FORMULA|CASK...
   brew list [FORMULA|CASK...]
 
+
+▸ COMMANDS (13) ────────────────────────────────────────────────────────────
+
 === brew search ===
 
 === brew info ===

@@ -29,6 +29,7 @@ pub(crate) struct PageKey {
     marks_version: u64,
     sort: crate::sort::DetailSort,
     preview: bool,
+    commands_open: bool,
 }
 
 impl PageKey {
@@ -57,6 +58,7 @@ impl PageKey {
             marks_version: app.hit_marks_version(),
             sort: app.sorts.detail,
             preview: app.settings.description_preview,
+            commands_open: app.detail_commands_open(),
         }
     }
 }
@@ -91,6 +93,7 @@ pub(super) fn assert_hit_is_fresh(
     );
     assert!(
         fresh.lines == cached.lines
+            && fresh.commands_line == cached.commands_line
             && fresh.target_flag_line == cached.target_flag_line
             && fresh.items == cached.items
             && fresh.rules == cached.rules

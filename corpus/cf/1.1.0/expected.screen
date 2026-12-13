@@ -7,6 +7,9 @@ USAGE ────────────────────────�
   cf <command> [options]
 
 
+▸ COMMANDS (142) ───────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   command
 
@@ -162,6 +165,18 @@ Manage authentication and profiles
 
 USAGE ──────────────────────────────────────────────────────────────────────
   cf auth
+
+
+▾ COMMANDS (9) ─────────────────────────────────────────────────────────────
+activate    Bind a named auth profile to a directory
+create      Create or re-authenticate a named auth profile
+deactivate  Remove the auth profile binding from a directory
+delete      Delete a named auth profile
+list        List all auth profiles
+login       Authenticate with Cloudflare
+logout      Log out and remove stored credentials
+scopes      Show the OAuth scopes granted to the current login, by product
+whoami      Show current user and authentication status
 
 
 FLAGS (9) ──────────────────────────────────────────────────────────────────

@@ -36,7 +36,7 @@ use ratatui::Frame;
 /// to be learned, and this is the row's own claim about whether the command
 /// exists — the one thing on the row that must survive a terminal with no
 /// colour, no Unicode and no legend (spec §9.2's "what may be drawn").
-const UNVERIFIED_BADGE: &str = "unverified";
+pub(super) const UNVERIFIED_BADGE: &str = "unverified";
 
 /// Render the tree pane into `area`.
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {

@@ -28,6 +28,7 @@ const BINDINGS: &[(Option<&str>, &str)] = &[
     (Some("p"), "Previous match"),
     (Some("Esc"), "Column 0 first; else cancel search"),
     (None, "VIEW"),
+    (Some("c"), "Show or hide commands on the detail page"),
     (
         Some("t"),
         "Verbatim: the tool\u{2019}s own --help, unparsed",

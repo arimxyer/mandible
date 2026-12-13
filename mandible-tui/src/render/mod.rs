@@ -51,6 +51,8 @@ pub fn render(frame: &mut Frame, app: &App) {
     }
     if let Some(detail_rect) = regions.detail {
         detail_pane::render(frame, detail_rect, app);
+    } else {
+        app.detail_commands_y.set(None);
     }
     status_bar::render(frame, regions.status, app);
 

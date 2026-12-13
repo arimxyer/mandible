@@ -7,6 +7,9 @@ USAGE ────────────────────────�
       [--config-env=<name>=<envvar>] <command> [<args>]
 
 
+▸ COMMANDS (146) ───────────────────────────────────────────────────────────
+
+
 POSITIONALS (2) ────────────────────────────────────────────────────────────
   command
   args
@@ -176,6 +179,20 @@ USAGE ────────────────────────�
   git stash clear
   git stash create [<message>]
   git stash store [(-m | --message) <message>] [-q | --quiet] <commit>
+
+
+▾ COMMANDS (11) ────────────────────────────────────────────────────────────
+list
+show
+drop
+pop
+apply
+branch
+push
+save
+clear
+create
+store
 
 === git stash list ===
 USAGE ──────────────────────────────────────────────────────────────────────

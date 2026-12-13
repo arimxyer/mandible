@@ -7,6 +7,9 @@ USAGE ────────────────────────�
   llvm-profdata-18 [subcommand] [options]
 
 
+▸ COMMANDS (4) ─────────────────────────────────────────────────────────────
+
+
 FLAGS (188) ────────────────────────────────────────────────────────────────
 Color Options
     --color                      Use colors in output (default=autodetect)

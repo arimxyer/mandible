@@ -7,6 +7,9 @@ USAGE ────────────────────────�
       [--config-env=<name>=<envvar>] <command> [<args>]
 
 
+▸ COMMANDS (146) ───────────────────────────────────────────────────────────
+
+
 POSITIONALS (2) ────────────────────────────────────────────────────────────
   command
   args
@@ -114,6 +117,13 @@ USAGE ────────────────────────�
   git bundle verify [-q | --quiet] <file>
   git bundle list-heads <file> [<refname>...]
   git bundle unbundle [--progress] <file> [<refname>...]
+
+
+▾ COMMANDS (4) ─────────────────────────────────────────────────────────────
+create
+verify
+list-heads
+unbundle
 
 === git bundle create ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -235,6 +245,20 @@ USAGE ────────────────────────�
   git stash clear
   git stash create [<message>]
   git stash store [(-m | --message) <message>] [-q | --quiet] <commit>
+
+
+▾ COMMANDS (11) ────────────────────────────────────────────────────────────
+list
+show
+drop
+pop
+apply
+branch
+push
+save
+clear
+create
+store
 
 === git stash list ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -392,6 +416,17 @@ USAGE ────────────────────────�
   git worktree repair [<path>...]
   git worktree unlock <worktree>
 
+
+▾ COMMANDS (8) ─────────────────────────────────────────────────────────────
+add
+list
+lock
+move
+prune
+remove
+repair
+unlock
+
 === git worktree add ===
 USAGE ──────────────────────────────────────────────────────────────────────
   git worktree add [-f] [--detach] [--checkout] [--lock [--reason <string>]]
@@ -525,6 +560,19 @@ USAGE ────────────────────────�
   git remote set-url [--push] <name> <newurl> [<oldurl>]
   git remote set-url --add <name> <newurl>
   git remote set-url --delete <name> <url>
+
+
+▾ COMMANDS (10) ────────────────────────────────────────────────────────────
+add
+rename
+remove
+set-head
+show
+prune
+update
+set-branches
+get-url
+set-url
 
 
 POSITIONALS (8) ────────────────────────────────────────────────────────────

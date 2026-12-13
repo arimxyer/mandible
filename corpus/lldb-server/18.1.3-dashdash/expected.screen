@@ -2,6 +2,9 @@
 DESCRIPTION ────────────────────────────────────────────────────────────────
 Invoke subcommand for additional help
 
+
+▸ COMMANDS (3) ─────────────────────────────────────────────────────────────
+
 === lldb-server version ===
 alias: v
 

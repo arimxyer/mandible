@@ -11,6 +11,9 @@ USAGE ────────────────────────�
   linux-version sort [--reverse] [VERSION1 VERSION2 ...]
   linux-version list [--paths]
 
+
+▸ COMMANDS (3) ─────────────────────────────────────────────────────────────
+
 === linux-version compare ===
 USAGE ──────────────────────────────────────────────────────────────────────
   /usr/bin/linux-version compare VERSION1 OP VERSION2

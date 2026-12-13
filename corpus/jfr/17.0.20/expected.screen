@@ -2,6 +2,9 @@
 DESCRIPTION ────────────────────────────────────────────────────────────────
 Tool for working with Flight Recorder files
 
+
+▸ COMMANDS (8) ─────────────────────────────────────────────────────────────
+
 === jfr print ===
 Print contents of a recording file. See 'jfr help print' for details.
 

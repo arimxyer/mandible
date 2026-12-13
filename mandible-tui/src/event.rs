@@ -37,6 +37,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> Option<Effect> {
         KeyCode::Char('f') => return Some(Effect::ToggleScreen),
         KeyCode::Char('w') => app.toggle_wrap(),
         KeyCode::Char('s') => app.sort_focused(),
+        KeyCode::Char('c') => app.toggle_detail_commands(),
         KeyCode::Esc => {
             if !app.return_to_column_zero() {
                 app.clear_filter();
@@ -223,6 +224,13 @@ fn handle_click(app: &mut App, col: u16, row: u16, regions: &Regions) -> Option<
     if let Some(detail_rect) = regions.detail {
         if rect_contains(detail_rect, col, row) {
             app.focus = Focus::Detail;
+            if !app.show_help
+                && col > detail_rect.x
+                && col < detail_rect.right().saturating_sub(1)
+                && app.detail_commands_y.get() == Some(row)
+            {
+                app.toggle_detail_commands();
+            }
         }
     }
     None
@@ -325,6 +333,45 @@ mod tests {
         handle_key(&mut app, key(KeyCode::Char('/')));
         handle_key(&mut app, key(KeyCode::Char('Q')));
         assert_eq!(app.search_query, "Q");
+    }
+
+    #[test]
+    fn command_preview_keys_leave_search_and_help_input_untouched() {
+        let mut app = app();
+        handle_key(&mut app, key(KeyCode::Char('c')));
+        assert!(app.detail_commands_open());
+        app.focus = Focus::Detail;
+        handle_key(&mut app, key(KeyCode::Char('C')));
+        assert!(!app.detail_commands_open());
+        app.show_help = true;
+        handle_key(&mut app, key(KeyCode::Char('c')));
+        assert!(!app.detail_commands_open());
+        app.show_help = false;
+        app.focus_search();
+        handle_key(&mut app, key(KeyCode::Char('C')));
+        assert_eq!(app.search_query, "C");
+        app.cancel_search();
+        assert!(!app.detail_commands_open());
+    }
+
+    #[test]
+    fn detail_preview_clicks_toggle_only_the_visible_heading_inside_the_border() {
+        let mut app = app();
+        let regions = layout::compute(ratatui::layout::Rect::new(0, 0, 100, 30), Focus::Tree);
+        let detail = regions.detail.unwrap();
+        let row = detail.y + 2;
+        app.detail_commands_y.set(Some(row));
+        handle_click(&mut app, detail.x, row, &regions);
+        assert!(!app.detail_commands_open());
+        handle_click(&mut app, detail.x + 2, row + 1, &regions);
+        assert!(!app.detail_commands_open());
+        handle_click(&mut app, detail.x + 2, row, &regions);
+        assert!(app.detail_commands_open());
+        assert_eq!(app.focus, Focus::Detail);
+        app.detail_commands_y.set(Some(row));
+        app.show_help = true;
+        handle_click(&mut app, detail.x + 2, row, &regions);
+        assert!(app.detail_commands_open());
     }
 
     #[test]

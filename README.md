@@ -154,6 +154,7 @@ in 10 every flag and subcommand comes out right. [How the numbers are made](docs
 | `→` `Enter` or `l` | Expand a command or heading; Enter on a search result reveals its tree row |
 | `←` or `h` | Collapse, or go to the parent heading or command |
 | `Tab` | Switch between the list and the page |
+| `c` | Show or hide subcommands on the detail page |
 | `/` | Search names; press again to search descriptions too |
 | `n` `p` | Next or previous match on the page |
 | `s` | Sort the focused pane |
@@ -171,10 +172,15 @@ Search shows a flat list with command paths, names, and summaries, best match fi
 Enter in the search box focuses that list.
 Enter on a result reveals its row in the tree.
 Esc cancels search and restores the cursor from before `/`.
-`COMMANDS (N)` lists the direct subcommands first. It opens by default.
+In the tree, `COMMANDS (N)` lists the direct subcommands first. It opens by default.
 Press `←` on that heading to fold the list and reach the other sections.
 Flags and positionals open by default only when the command has no subcommands.
 Selecting an item shows its description, forms, values, and other recorded metadata.
+
+The detail page shows subcommands with their full summaries when the tree hides them.
+When the tree already lists them, the page shows only the `COMMANDS` heading.
+Press `c` or click that heading to change the page without changing the tree.
+Mandible remembers your choice for each command until you quit.
 
 </details>
 

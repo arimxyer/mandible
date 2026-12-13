@@ -4,6 +4,9 @@ USAGE ────────────────────────�
   ip [ -force ] -batch filename
 
 
+▸ COMMANDS (31) ────────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   COMMAND
 
@@ -60,6 +63,11 @@ USAGE ────────────────────────�
   ip ioam namespace set ID schema { ID | none }
 
 
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+namespace
+schema
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   COMMAND
 
@@ -69,6 +77,13 @@ USAGE ────────────────────────�
   ip ioam namespace add ID [ data DATA32 ] [ wide DATA64 ]
   ip ioam namespace del ID
   ip ioam namespace set ID schema { ID | none }
+
+
+▾ COMMANDS (4) ─────────────────────────────────────────────────────────────
+show
+add
+del
+set
 
 === ip ioam namespace show ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -105,6 +120,12 @@ USAGE ────────────────────────�
   ip ioam schema show
   ip ioam schema add ID DATA
   ip ioam schema del ID
+
+
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+show
+add
+del
 
 === ip ioam schema show ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -149,6 +170,12 @@ USAGE ────────────────────────�
   ip mptcp limits show
   ip mptcp monitor
 
+
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+endpoint
+limits
+monitor
+
 === ip mptcp endpoint ===
 USAGE ──────────────────────────────────────────────────────────────────────
   ip mptcp endpoint add ADDRESS [ dev NAME ] [ id ID ] [ port NR ] [
@@ -157,6 +184,14 @@ USAGE ────────────────────────�
   ip mptcp endpoint change [ id ID ] [ ADDRESS ] [ port NR ] CHANGE-OPT
   ip mptcp endpoint show [ id ID ]
   ip mptcp endpoint flush
+
+
+▾ COMMANDS (5) ─────────────────────────────────────────────────────────────
+add
+delete
+change
+show
+flush
 
 === ip mptcp endpoint add ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -207,6 +242,11 @@ USAGE ────────────────────────�
 USAGE ──────────────────────────────────────────────────────────────────────
   ip mptcp limits set [ subflows NR ] [ add_addr_accepted NR ]
   ip mptcp limits show
+
+
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+set
+show
 
 === ip mptcp limits set ===
 USAGE ──────────────────────────────────────────────────────────────────────

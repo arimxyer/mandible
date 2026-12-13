@@ -7,6 +7,9 @@ USAGE ────────────────────────�
       [--config-env=<name>=<envvar>] <command> [<args>]
 
 
+▸ COMMANDS (146) ───────────────────────────────────────────────────────────
+
+
 POSITIONALS (2) ────────────────────────────────────────────────────────────
   command
   args
@@ -67,6 +70,20 @@ USAGE ────────────────────────�
   git bisect replay <logfile>
   git bisect log
   git bisect run <cmd> [<arg>...]
+
+
+▾ COMMANDS (11) ────────────────────────────────────────────────────────────
+start
+good
+bad
+terms
+skip
+next
+reset
+visualize
+replay
+log
+run
 
 === git bisect start ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -267,6 +284,13 @@ USAGE ────────────────────────�
   git bundle list-heads <file> [<refname>...]
   git bundle unbundle [--progress] <file> [<refname>...]
 
+
+▾ COMMANDS (4) ─────────────────────────────────────────────────────────────
+create
+verify
+list-heads
+unbundle
+
 === git bundle create ===
 USAGE ──────────────────────────────────────────────────────────────────────
   git bundle create [-q | --quiet | --progress] [--version=<version>] <file>
@@ -408,6 +432,20 @@ USAGE ────────────────────────�
   git stash clear
   git stash create [<message>]
   git stash store [(-m | --message) <message>] [-q | --quiet] <commit>
+
+
+▾ COMMANDS (11) ────────────────────────────────────────────────────────────
+list
+show
+drop
+pop
+apply
+branch
+push
+save
+clear
+create
+store
 
 === git stash list ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -565,6 +603,17 @@ USAGE ────────────────────────�
   git worktree repair [<path>...]
   git worktree unlock <worktree>
 
+
+▾ COMMANDS (8) ─────────────────────────────────────────────────────────────
+add
+list
+lock
+move
+prune
+remove
+repair
+unlock
+
 === git worktree add ===
 USAGE ──────────────────────────────────────────────────────────────────────
   git worktree add [-f] [--detach] [--checkout] [--lock [--reason <string>]]
@@ -689,6 +738,12 @@ USAGE ────────────────────────�
   git reflog exists <ref>
 
 
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+expire
+delete
+exists
+
+
 POSITIONALS (3) ────────────────────────────────────────────────────────────
   log-options
   ref
@@ -772,6 +827,19 @@ USAGE ────────────────────────�
   git remote set-url [--push] <name> <newurl> [<oldurl>]
   git remote set-url --add <name> <newurl>
   git remote set-url --delete <name> <url>
+
+
+▾ COMMANDS (10) ────────────────────────────────────────────────────────────
+add
+rename
+remove
+set-head
+show
+prune
+update
+set-branches
+get-url
+set-url
 
 
 POSITIONALS (8) ────────────────────────────────────────────────────────────
@@ -1047,6 +1115,11 @@ USAGE ────────────────────────�
       [--split[=<strategy>]] [--reachable | --stdin-packs | --stdin-commits]
       [--changed-paths] [--[no-]max-new-filters <n>] [--[no-]progress]
       <split options>
+
+
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+verify
+write
 
 
 POSITIONALS (1) ────────────────────────────────────────────────────────────

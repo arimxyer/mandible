@@ -11,6 +11,9 @@ USAGE ────────────────────────�
   pnpm [ -h | --help | -v | --version ]
 
 
+▸ COMMANDS (18) ────────────────────────────────────────────────────────────
+
+
 FLAGS (5) ──────────────────────────────────────────────────────────────────
 -r, --recursive  Run the command for each project in the workspace.
 -h
@@ -55,6 +58,11 @@ Version 11.22.0
 USAGE ──────────────────────────────────────────────────────────────────────
   pnpm audit [options]
   pnpm audit signatures [options]
+
+
+▾ COMMANDS (1) ─────────────────────────────────────────────────────────────
+signatures  Verify ECDSA registry signatures for installed packages from
+            registries that provide signing keys at /-/npm/v1/keys.
 
 
 FLAGS (10) ─────────────────────────────────────────────────────────────────

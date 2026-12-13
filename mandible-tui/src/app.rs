@@ -132,6 +132,7 @@ pub struct App {
     /// Paths the user has explicitly expanded.
     expanded: HashSet<Vec<String>>,
     headings: crate::tree::HeadingState,
+    detail_commands_overrides: HashMap<Vec<String>, bool>,
     /// Where each command's probe stands and what came of it (spec §5.2
     /// step 3). Drives the spinner row (spec §9) and the page notices.
     /// Written by the caller (the binary's event loop), which owns the
@@ -192,6 +193,8 @@ pub struct App {
     pub tree_viewport: usize,
     /// Detail pane vertical scroll offset, in lines.
     pub detail_scroll: usize,
+    /// The preview heading's absolute terminal row in the last frame.
+    pub(crate) detail_commands_y: std::cell::Cell<Option<u16>>,
     /// How far the detail pane can usefully scroll: its rendered line count
     /// minus the visible height, written by the renderer each frame.
     ///
@@ -452,6 +455,7 @@ impl App {
             root: crate::tree_store::TreeStore::new(root),
             expanded,
             headings: crate::tree::HeadingState::new(),
+            detail_commands_overrides: HashMap::new(),
             probes: crate::probes::Probes::new(crate::probes::KEPT_BUDGET_BYTES),
             rows: Vec::new(),
             dirty: true,
@@ -472,6 +476,7 @@ impl App {
             tree_wheel_anchor: None,
             tree_viewport: 0,
             detail_scroll: 0,
+            detail_commands_y: std::cell::Cell::new(None),
             detail_max_scroll: std::cell::Cell::new(0),
             detail_viewport: std::cell::Cell::new(0),
             flag_scroll_shown: std::cell::Cell::new(None),
@@ -1472,6 +1477,7 @@ impl App {
         self.detail_scroll = 0;
         self.detail_hscroll = 0;
         self.flag_scroll_shown.set(None);
+        self.detail_commands_y.set(None);
         self.saved_detail_offsets = [DetailOffsets::default(); 2];
     }
 
@@ -1618,6 +1624,7 @@ impl App {
     }
 }
 
+mod detail_commands;
 mod ghost;
 mod hit_marks;
 #[cfg(test)]

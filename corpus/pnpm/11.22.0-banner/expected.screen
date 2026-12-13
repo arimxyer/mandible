@@ -11,6 +11,9 @@ USAGE ────────────────────────�
   pnpm [ -h | --help | -v | --version ]
 
 
+▸ COMMANDS (45) ────────────────────────────────────────────────────────────
+
+
 FLAGS (5) ──────────────────────────────────────────────────────────────────
 -r, --recursive  Run the command for each project in the workspace.
 -h
@@ -178,6 +181,14 @@ USAGE ────────────────────────�
   pnpm store <command>
 
 
+▾ COMMANDS (4) ─────────────────────────────────────────────────────────────
+add     Adds new packages to the pnpm store directly. Does not modify any
+        projects or files outside the store
+path    Prints the path to the active store directory
+prune   Removes unreferenced (extraneous, orphan) packages from the store
+status  Checks for modified packages in the store
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   command
 
@@ -195,6 +206,15 @@ Removes unreferenced (extraneous, orphan) packages from the store
 Checks for modified packages in the store
 
 === pnpm cache ===
+▾ COMMANDS (4) ─────────────────────────────────────────────────────────────
+delete           Experimental! Deletes metadata cache for the specified
+                 package(s). Supports patterns
+list             Experimental! Lists the available packages metadata cache.
+                 Supports filtering by glob
+list-registries  Experimental! Lists all registries that have their metadata
+                 cache locally
+view             Experimental! Views information from the specified
+                 package's cache
 
 === pnpm cache delete ===
 Experimental! Deletes metadata cache for the specified package(s). Supports

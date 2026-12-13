@@ -4,6 +4,9 @@ USAGE ────────────────────────�
   ip [ -force ] -batch filename
 
 
+▸ COMMANDS (31) ────────────────────────────────────────────────────────────
+
+
 POSITIONALS (1) ────────────────────────────────────────────────────────────
   COMMAND
 
@@ -65,6 +68,12 @@ USAGE ────────────────────────�
   ip l2tp show session [ tunnel_id ID ] [ session_id ID ]
 
 
+▾ COMMANDS (3) ─────────────────────────────────────────────────────────────
+add
+del
+show
+
+
 POSITIONALS (6) ────────────────────────────────────────────────────────────
   NAME    STRING
   ADDR    { IP_ADDRESS | any }
@@ -82,6 +91,11 @@ USAGE ────────────────────────�
   ip l2tp add session [ name NAME ] tunnel_id ID session_id ID
       peer_session_id ID [ cookie HEXSTR ] [ peer_cookie HEXSTR ] [ seq {
       none | send | recv | both } ] [ l2spec_type L2SPEC ]
+
+
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+tunnel
+session
 
 === ip l2tp add tunnel ===
 USAGE ──────────────────────────────────────────────────────────────────────
@@ -113,6 +127,11 @@ USAGE ────────────────────────�
   ip l2tp del tunnel tunnel_id ID
   ip l2tp del session tunnel_id ID session_id ID
 
+
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+tunnel
+session
+
 === ip l2tp del tunnel ===
 USAGE ──────────────────────────────────────────────────────────────────────
   ip l2tp del tunnel tunnel_id ID
@@ -133,6 +152,11 @@ POSITIONALS (1) ─────────────────────�
 USAGE ──────────────────────────────────────────────────────────────────────
   ip l2tp show tunnel [ tunnel_id ID ]
   ip l2tp show session [ tunnel_id ID ] [ session_id ID ]
+
+
+▾ COMMANDS (2) ─────────────────────────────────────────────────────────────
+tunnel
+session
 
 === ip l2tp show tunnel ===
 USAGE ──────────────────────────────────────────────────────────────────────
