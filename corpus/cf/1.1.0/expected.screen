@@ -1,0 +1,1165 @@
+=== cf ===
+DESCRIPTION ────────────────────────────────────────────────────────────────
+The Cloudflare CLI - manage your Cloudflare resources
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf <command> [options]
+
+
+POSITIONALS (1) ────────────────────────────────────────────────────────────
+  command
+
+
+FLAGS (8) ──────────────────────────────────────────────────────────────────
+-q, --quiet       Suppress non-essential output [boolean] [default: false]
+-z, --zone        Zone ID or domain name (overrides CLOUDFLARE_ZONE_ID)
+                  [string]
+    --profile     Use a specific auth profile [string]
+-m, --mode        Mode used to evaluate project configuration [string]
+    --local       Use local resource simulations [boolean] [default: false]
+    --persist-to  Directory holding local persisted state (default:
+                  .cloudflare/state next to cloudflare.config.ts) [string]
+-h, --help        Show help [boolean]
+-v, --version     Show version number [boolean]
+
+=== cf abuse-reports ===
+Submit and track abuse reports for phishing, malware, and other policy
+violations on Cloudflare-proxied sites
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf abuse-reports
+
+=== cf access ===
+Access protected applications and services
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf access
+
+=== cf accounts ===
+Account settings, members, roles, subscriptions, and API tokens for your
+Cloudflare account
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf accounts
+
+=== cf acm ===
+acm
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf acm
+
+=== cf addressing ===
+addressing
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf addressing
+
+=== cf agent-memory ===
+agent-memory
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf agent-memory
+
+=== cf ai ===
+ai
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ai
+
+=== cf ai-audit ===
+ai-audit
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ai-audit
+
+=== cf ai-gateway ===
+Proxy, cache, rate-limit, and observe requests to AI providers — OpenAI,
+Anthropic, Workers AI, and more
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ai-gateway
+
+=== cf ai-search ===
+Managed search-as-a-service: crawl, index, and query content with AI-powered
+relevance and chat completions
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ai-search
+
+=== cf ai-security ===
+Detect prompt injection, PII, and unsafe topics in traffic to your AI
+applications
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ai-security
+
+=== cf alerting ===
+alerting
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf alerting
+
+=== cf analytics ===
+Zone-level traffic analytics — dashboard summaries, per-colo breakdowns, and
+Argo latency metrics
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf analytics
+
+=== cf analytics-engine ===
+analytics-engine
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf analytics-engine
+
+=== cf api-security ===
+api-security
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf api-security
+
+=== cf argo ===
+Network optimization features that speed up and improve reliability of
+traffic to your origins
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf argo
+
+=== cf artifacts ===
+artifacts
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf artifacts
+
+=== cf audit-logs ===
+audit-logs
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf audit-logs
+
+=== cf auth ===
+Manage authentication and profiles
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth
+
+
+FLAGS (9) ──────────────────────────────────────────────────────────────────
+-q, --quiet       Suppress non-essential output [boolean] [default: false]
+-z, --zone        Zone ID or domain name (overrides CLOUDFLARE_ZONE_ID)
+                  [string]
+    --profile     Use a specific auth profile [string]
+-m, --mode        Mode used to evaluate project configuration [string]
+    --local       Use local resource simulations [boolean] [default: false]
+    --persist-to  Directory holding local persisted state (default:
+                  .cloudflare/state next to cloudflare.config.ts) [string]
+-h, --help        Show help [boolean]
+-v, --version     Show version number [boolean]
+    --dry-run     Parse arguments and show the command without executing it
+                  [boolean] [default: false]
+
+=== cf auth activate ===
+Bind a named auth profile to a directory
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth activate <name> [dir]
+
+=== cf auth create ===
+Create or re-authenticate a named auth profile
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth create <name>
+
+=== cf auth deactivate ===
+Remove the auth profile binding from a directory
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth deactivate [dir]
+
+=== cf auth delete ===
+Delete a named auth profile
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth delete <name>
+
+=== cf auth list ===
+List all auth profiles
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth list
+
+=== cf auth login ===
+Authenticate with Cloudflare
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth login
+
+=== cf auth logout ===
+Log out and remove stored credentials
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth logout
+
+=== cf auth scopes ===
+Show the OAuth scopes granted to the current login, by product
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth scopes [product]
+
+=== cf auth whoami ===
+Show current user and authentication status
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf auth whoami
+
+=== cf basin-catalog ===
+Iceberg-compatible data catalog for R2 — organize objects into tables and
+namespaces for SQL query engines
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf basin-catalog
+
+=== cf billing ===
+Account billing profiles and usage data for Cloudflare subscriptions and
+add-on services
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf billing
+
+=== cf bot-management ===
+bot-management
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf bot-management
+
+=== cf botnet-feed ===
+Botnet threat intelligence feeds — IP and ASN-level data on known
+command-and-control infrastructure
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf botnet-feed
+
+=== cf brand-protection ===
+brand-protection
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf brand-protection
+
+=== cf browser-run ===
+browser-run
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf browser-run
+
+=== cf build ===
+Build a project for Cloudflare
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf build
+
+=== cf builds ===
+Build and deploy Workers from connected repositories, then inspect build
+status and logs.
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf builds
+
+=== cf cache ===
+Purge cached content and configure Cache Reserve, tiered caching, and
+variant serving
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf cache
+
+=== cf cli ===
+Discover commands and configure the cf CLI
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf cli
+
+=== cf client-side-security ===
+Client-Side Security — monitor JavaScript, connections, and cookies on your
+pages for supply-chain attacks
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf client-side-security
+
+=== cf cloud-connector ===
+Route traffic from Cloudflare directly to cloud provider services (AWS,
+Azure, GCP) without origin servers
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf cloud-connector
+
+=== cf cloudforce-one ===
+Threat intelligence platform — request investigations, scan indicators, and
+track threat events
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf cloudforce-one
+
+=== cf complete ===
+Generate and handle shell completions
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf complete [shell]
+
+=== cf connector-interrupts ===
+connector-interrupts
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf connector-interrupts
+
+=== cf connector-telemetry-events ===
+connector-telemetry-events
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf connector-telemetry-events
+
+=== cf connector-telemetry-snapshots ===
+connector-telemetry-snapshots
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf connector-telemetry-snapshots
+
+=== cf connectors ===
+connectors
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf connectors
+
+=== cf containers ===
+Deploy and manage Containers applications on Cloudflare's global network
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf containers
+
+=== cf content-scan ===
+Malicious uploads detection, scan uploaded content in HTTP requests for
+malware and malicious payloads
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf content-scan
+
+=== cf cps ===
+cps
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf cps
+
+=== cf csam-scanner ===
+csam-scanner
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf csam-scanner
+
+=== cf custom-csrs ===
+custom-csrs
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf custom-csrs
+
+=== cf custom-hostnames ===
+custom-hostnames
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf custom-hostnames
+
+=== cf custom-nameservers ===
+custom-nameservers
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf custom-nameservers
+
+=== cf custom-pages ===
+Manage custom error and challenge pages and their assets for accounts and
+zones
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf custom-pages
+
+=== cf d1 ===
+D1 is Cloudflare's managed, serverless database with SQLite's SQL semantics,
+built-in disaster recovery, and Worker and HTTP API access.
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf d1
+
+=== cf deploy ===
+Deploy a Worker, static site, or full-stack application to Cloudflare
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf deploy [directory]
+
+=== cf dev ===
+Run the project's Cloudflare dev server
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf dev [implArgs..]
+
+=== cf diagnostics ===
+Network diagnostic tools — traceroutes from Cloudflare's edge and endpoint
+health checks
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf diagnostics
+
+=== cf dls ===
+dls
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf dls
+
+=== cf dns ===
+dns
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf dns
+
+=== cf dns-firewall ===
+dns-firewall
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf dns-firewall
+
+=== cf docs ===
+Search live Cloudflare documentation
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf docs
+
+=== cf durable-objects ===
+Stateful serverless objects with transactional storage, ideal for
+coordination, sessions, and real-time collaboration
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf durable-objects
+
+=== cf email-auth ===
+email-auth
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf email-auth
+
+=== cf email-routing ===
+Route incoming email to verified destination addresses or Workers with
+routing rules, catch-all behavior, and managed DNS records
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf email-routing
+
+=== cf email-security ===
+Cloud email security — investigate threats, manage allow/block policies, and
+detect phishing
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf email-security
+
+=== cf email-sending ===
+Send transactional email and manage sending subdomains and their DNS
+configuration
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf email-sending
+
+=== cf feedback ===
+feedback
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf feedback
+
+=== cf field-extractors ===
+field-extractors
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf field-extractors
+
+=== cf firewall ===
+Legacy firewall rules, zone lockdowns, access rules, user-agent blocking,
+and WAF packages
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf firewall
+
+=== cf flagship ===
+flagship
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf flagship
+
+=== cf fraud ===
+fraud
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf fraud
+
+=== cf google-tag-gateway ===
+Google Tag Gateway operations
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf google-tag-gateway
+
+=== cf healthchecks ===
+Standalone health checks that monitor origin server availability from
+Cloudflare's edge
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf healthchecks
+
+=== cf hyperdrive ===
+Accelerate access to existing databases by caching queries and pooling
+connections at the edge
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf hyperdrive
+
+=== cf iam ===
+Identity and access management — permission groups, resource groups, user
+groups, and SSO connectors
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf iam
+
+=== cf images ===
+Store, resize, and deliver optimized images globally - variants, signing
+keys, and direct uploads
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf images
+
+=== cf init ===
+Create a new Cloudflare project or set up an existing one
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf init [directory]
+
+=== cf intel ===
+Threat intelligence lookups — IP reputation, domain info, ASN details,
+WHOIS, and indicator feeds
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf intel
+
+=== cf k2 ===
+Durable, ordered event streams that you produce records to and consume from
+with subscriptions
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf k2
+
+=== cf kv ===
+kv
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf kv
+
+=== cf leaked-credential-checks ===
+Detect compromised credentials in login requests by checking against known
+breach databases
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf leaked-credential-checks
+
+=== cf load-balancers ===
+Distribute traffic across origin pools with health monitoring, geo-steering,
+and failover
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf load-balancers
+
+=== cf logpush ===
+logpush
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf logpush
+
+=== cf logs ===
+Log control, retention, and raw log access — CMB config, ray ID lookups, and
+received fields
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf logs
+
+=== cf magic-network-monitoring ===
+Flow-based network traffic monitoring with configurable alerting rules and
+VPC flow ingestion
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf magic-network-monitoring
+
+=== cf magic-transit ===
+DDoS-protected network transit — GRE/IPsec tunnels, static routes, Magic WAN
+sites, connectors, and packet captures
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf magic-transit
+
+=== cf managed-defense ===
+managed-defense
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf managed-defense
+
+=== cf managed-transforms ===
+managed-transforms
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf managed-transforms
+
+=== cf mcp ===
+Manage MCP portals and upstream MCP servers for Cloudflare Access AI
+controls
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf mcp
+
+=== cf mesh ===
+mesh
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf mesh
+
+=== cf migrate ===
+Migrate a Wrangler project to cf
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf migrate
+
+=== cf monetization ===
+monetization
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf monetization
+
+=== cf network ===
+network
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf network
+
+=== cf network-interconnects ===
+Physical and virtual private interconnects between your infrastructure and
+Cloudflare's network
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf network-interconnects
+
+=== cf network-quality ===
+network-quality
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf network-quality
+
+=== cf o11y ===
+o11y
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf o11y
+
+=== cf observability ===
+observability
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf observability
+
+=== cf ohttp-gateway ===
+ohttp-gateway
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ohttp-gateway
+
+=== cf organizations ===
+Multi-user organizations that group accounts, members, and shared settings
+under a single entity
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf organizations
+
+=== cf page-rules ===
+page-rules
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf page-rules
+
+=== cf pages ===
+Full-stack application hosting with Git-integrated builds, preview
+deployments, and custom domains
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf pages
+
+=== cf pay-per-crawl ===
+pay-per-crawl
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf pay-per-crawl
+
+=== cf pay-per-use ===
+pay-per-use
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf pay-per-use
+
+=== cf pipelines ===
+Ingest, transform, and route event streams into R2, analytics, or other
+destinations in real time
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf pipelines
+
+=== cf precursor ===
+Precursor settings for a zone
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf precursor
+
+=== cf previews ===
+Manage Worker Previews
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf previews
+
+=== cf queues ===
+Reliable message queuing between Workers — produce, consume, and
+batch-process messages at scale
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf queues
+
+=== cf r2 ===
+S3-compatible object storage with zero egress fees — buckets, lifecycle
+rules, event notifications, and data migration
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf r2
+
+=== cf radar ===
+Internet-wide traffic intelligence — BGP, DNS, HTTP trends, attack data, and
+network quality insights
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf radar
+
+=== cf realtime ===
+Real-time audio, video, and data services on Cloudflare's global network
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf realtime
+
+=== cf registrar ===
+registrar
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf registrar
+
+=== cf registrar-sandbox ===
+registrar-sandbox
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf registrar-sandbox
+
+=== cf reporting ===
+reporting
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf reporting
+
+=== cf request-tracers ===
+Trace how a request would be processed through Cloudflare's rules and
+configuration pipeline
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf request-tracers
+
+=== cf resource-sharing ===
+Share account-level resources (WAF custom rulesets, Gateway policies and
+settings, Access IdP federation grants) with other accounts in the same
+organization
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf resource-sharing
+
+=== cf rules ===
+Resources used by Cloudflare rules and rulesets
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf rules
+
+=== cf rulesets ===
+Versioned collections of rules that control how Cloudflare processes traffic
+— WAF, transform, redirect, and more
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf rulesets
+
+=== cf rum ===
+Real User Measurement (Web Analytics) — track page loads, Core Web Vitals,
+and visitor metrics
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf rum
+
+=== cf schema ===
+Show API schema details for a command
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf schema [command..]
+
+=== cf scim ===
+SCIM 2.0 provisioning — manage users, groups, and identity provider sync for
+your account
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf scim
+
+=== cf secrets-store ===
+Centralized secret management — store API keys, tokens, and credentials for
+use across Workers and other products
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf secrets-store
+
+=== cf security-insights ===
+security-insights
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf security-insights
+
+=== cf security-txt ===
+Manage the /.well-known/security.txt file that tells security researchers
+how to report vulnerabilities
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf security-txt
+
+=== cf self-update ===
+Update the current installation of cf
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf self-update [target]
+
+=== cf smart-shield ===
+Smart Shield settings, health checks, and cache reserve management
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf smart-shield
+
+=== cf snippets ===
+snippets
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf snippets
+
+=== cf spectrum ===
+Proxy and protect arbitrary TCP/UDP applications through Cloudflare's
+network with DDoS mitigation
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf spectrum
+
+=== cf speed ===
+Observatory speed tests — run Lighthouse audits, track performance trends,
+and schedule recurring tests
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf speed
+
+=== cf sql ===
+sql
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf sql
+
+=== cf ssl ===
+SSL/TLS certificate management — certificate packs, Universal SSL,
+verification, and TLS mode recommendations
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf ssl
+
+=== cf stream ===
+Video encoding, storage, and delivery — upload, live-stream, clip, caption,
+and embed video at scale
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf stream
+
+=== cf tags ===
+tags
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf tags
+
+=== cf tenant-custom-nameservers ===
+tenant-custom-nameservers
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf tenant-custom-nameservers
+
+=== cf tenants ===
+Multi-tenant account management
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf tenants
+
+=== cf tunnels ===
+tunnels
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf tunnels
+
+=== cf turnstile ===
+CAPTCHA-free bot verification widgets that protect forms and APIs without
+degrading user experience
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf turnstile
+
+=== cf url-normalization ===
+url-normalization
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf url-normalization
+
+=== cf url-scanner ===
+Scan URLs for phishing, malware, and other threats — submit scans and
+retrieve detailed results
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf url-scanner
+
+=== cf user ===
+Your Cloudflare user profile, invitations, organizations, billing, and
+personal API tokens
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf user
+
+=== cf vectorize ===
+Globally distributed vector database for building semantic search,
+recommendations, and RAG applications on Workers
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf vectorize
+
+=== cf waiting-rooms ===
+Virtual queues that throttle traffic to your site during peak demand with
+customizable waiting pages
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf waiting-rooms
+
+=== cf web-assets ===
+web-assets
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf web-assets
+
+=== cf web3 ===
+Web3 gateways — serve IPFS and Ethereum content through custom hostnames on
+Cloudflare
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf web3
+
+=== cf workers ===
+Deploy and manage serverless JavaScript/WASM applications on Cloudflare's
+global network
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf workers
+
+=== cf workers-for-platforms ===
+Workers for Platforms uses dispatch namespaces to isolate and route requests
+to many individual user Workers, letting platforms run untrusted customer or
+AI-generated code at scale with per-tenant bindings, limits, and
+observability
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf workers-for-platforms
+
+=== cf workers-vpc ===
+workers-vpc
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf workers-vpc
+
+=== cf workflows ===
+Durable, multi-step workflows that run on Workers with automatic retries and
+state persistence
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf workflows
+
+=== cf zaraz ===
+Server-side tag manager — load third-party tools (analytics, pixels, etc.)
+from Cloudflare's edge without client-side JS
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf zaraz
+
+=== cf zero-trust ===
+Cloudflare's SASE platform — secure access, device posture, DLP, tunnels,
+gateway policies, and network segmentation
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf zero-trust
+
+=== cf zones ===
+Zones are domains on Cloudflare — list, create, and configure domain
+settings
+
+
+USAGE ──────────────────────────────────────────────────────────────────────
+  cf zones

@@ -50,6 +50,7 @@ mod flag_row_column;
 mod flag_rows;
 pub(crate) mod foreign_form;
 mod heading;
+mod inline_invocations;
 mod invocation_block;
 mod key_value_text;
 mod labelled_values;
@@ -422,6 +423,15 @@ pub fn parse_with_profile(
     profile: Option<&FrameworkProfile>,
     tool_name: Option<&str>,
 ) -> ParsedHelp {
+    parse_for_command(raw, profile, tool_name, &[])
+}
+
+pub(super) fn parse_for_command(
+    raw: &str,
+    profile: Option<&FrameworkProfile>,
+    tool_name: Option<&str>,
+    words: &[String],
+) -> ParsedHelp {
     // Strip terminal escape sequences over the whole document, once,
     // before any layout analysis: headings, indentation and column gaps
     // are all measured on this raw string, so an escape sequence left in
@@ -450,8 +460,12 @@ pub fn parse_with_profile(
     // S-143, S-144.
     let raw = rewrite_lowdown_bullets(&raw, tool_name);
     let raw = rule_heading::rewrite_rule_bracketed_headings(&raw);
+    let inline = inline_invocations::normalize(&raw, tool_name, words, profile);
+    let raw = inline
+        .as_ref()
+        .map_or(raw.as_str(), |(text, _)| text.as_str());
     // A table of bracket-wrapped option rows (jarsigner) reads as plain rows.
-    let raw = nested_bracket_rows::normalize(&raw).into_owned();
+    let raw = nested_bracket_rows::normalize(raw).into_owned();
     let raw = bracket_rows::unwrap_bracketed_rows(&raw).unwrap_or(raw);
     // A heading that shares its physical line with the first row of its
     // own table is rewritten into the two lines it means before the
@@ -464,6 +478,15 @@ pub fn parse_with_profile(
         }
         None => parse_body(&raw, profile, tool_name, &std::collections::HashSet::new()),
     };
+    if let Some((_, mut usages)) = inline {
+        for child in &mut parsed.subcommands {
+            if let Some(mut forms) = usages.remove(child.name.as_str()) {
+                child.invocation_attested = true;
+                forms.append(&mut child.usage);
+                child.usage = forms;
+            }
+        }
+    }
     parsed.examples = examples;
     overstrike::resolve_labels(&mut parsed);
     parsed

@@ -1,0 +1,23 @@
+[bless]
+provenance = "agent"
+
+[tool]
+name = "cf"
+version = "1.1.0"
+platform = "linux-x86_64"
+captured_with = "cf --help and cf auth --help"
+
+[[capture]]
+argv = ["cf", "--help"]
+stdout = "help.txt"
+
+[[capture]]
+argv = ["cf", "auth", "--help"]
+stdout = "auth.txt"
+
+[contract]
+min_subcommands = 142
+must_contain_flags = ["--quiet", "--profile", "--version"]
+
+[contract.must_contain_flags_by_path]
+auth = ["--dry-run", "--help"]

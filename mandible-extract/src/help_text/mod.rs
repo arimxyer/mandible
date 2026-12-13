@@ -388,11 +388,11 @@ impl HelpTextTier {
         hints: NodeHints,
     ) -> Result<CommandNode, ExtractError> {
         let tool_path = tool.path.as_ref().ok_or(ExtractError::ToolNotFound)?;
-        let words: Vec<String> = path.iter().skip(1).cloned().collect();
-        let generation = self.begin_help_probe(tool_path, &words);
+        let words = path.get(1..).unwrap_or_default();
+        let generation = self.begin_help_probe(tool_path, words);
         let (raw, _argv_display, confession) =
-            probe_help_text_hint_aware(probe, tool_path, &words, hints)?;
-        let node_name = path.last().cloned().unwrap_or_else(|| tool.name.clone());
+            probe_help_text_hint_aware(probe, tool_path, words, hints)?;
+        let node_name = path.last().unwrap_or(&tool.name);
 
         // The tool refusing the word is not help for it (S-217).
         if let Some(word) = words.last() {
@@ -419,21 +419,17 @@ impl HelpTextTier {
         // and a length rather than the text, so an exact-ancestor match is
         // a hash match; neither tool/command names nor unrelated paths
         // participate.
-        let history_decision = self.record_selected_text(tool_path, &words, generation, &raw);
-        if matches!(history_decision, SelectedTextDecision::RepeatedAncestor) {
-            let detected_framework = framework::identify_from_artifact(tool)
-                .or_else(|| framework::identify_from_help_text(&raw))
-                .map(|f| f.name().to_string());
-            let mut node = same_as_ancestor_node(&node_name, detected_framework);
-            node.confession = confession;
-            return Ok(node);
-        }
+        let history_decision = self.record_selected_text(tool_path, words, generation, &raw);
 
         // Detection order per spec §7 Tier A′: free artifact scan first
         // (memoized per binary path), text signature only on a miss.
         let detected = framework::identify_from_artifact(tool)
             .or_else(|| framework::identify_from_help_text(&raw));
-        let mut node = build_node(&node_name, &raw, detected, &tool.name);
+        let mut node = if matches!(history_decision, SelectedTextDecision::RepeatedAncestor) {
+            same_as_ancestor_node(node_name, detected.map(|f| f.name().to_string()))
+        } else {
+            build_node(node_name, &raw, detected, &tool.name, words)
+        };
         node.confession = confession;
         if words.is_empty() {
             // Spec §6 rule 2d: the root's own listing invocations.
@@ -1094,11 +1090,17 @@ fn not_attested_fallback(
 /// usage line either way) — degrade to verbatim at confidence 0.0, never
 /// fabricate.
 ///
-/// `tool_name` (the root's name) drives the usage-block "starts a new
-/// entry" discriminator, not `name` — synopses repeat the root invocation.
-fn build_node(name: &str, raw: &str, framework: Option<Framework>, tool_name: &str) -> CommandNode {
+/// `tool_name` identifies synopsis heads. `words` is the probed command path
+/// after that root name.
+fn build_node(
+    name: &str,
+    raw: &str,
+    framework: Option<Framework>,
+    tool_name: &str,
+    words: &[String],
+) -> CommandNode {
     let fw_profile = framework.map(profile::profile);
-    let parsed = sections::parse_with_profile(raw, fw_profile.as_ref(), Some(tool_name));
+    let parsed = sections::parse_for_command(raw, fw_profile.as_ref(), Some(tool_name), words);
     let detected_framework = framework.map(|f| f.name().to_string());
 
     // A modifier table or env-var section counts as recovered structure
@@ -1412,7 +1414,7 @@ mod tests {
     #[test]
     fn rows_repeating_the_nodes_own_word_make_no_command_of_that_name() {
         let page = "Usage: ip link add [link DEV | parentdev NAME] [ name ] NAME\n\t\t    [ txqueuelen PACKETS ]\n\t\t    [ address LLADDR ]\n\t\t    [ broadcast LLADDR ]\n\t\t    [ mtu MTU ] [index IDX ]\n\t\t    [ numtxqueues QUEUE_COUNT ]\n\t\t    [ numrxqueues QUEUE_COUNT ]\n\t\t    [ netns { PID | NAME } ]\n\t\t    type TYPE [ ARGS ]\n\n\tip link delete { DEVICE | dev DEVICE | group DEVGROUP } type TYPE [ ARGS ]\n\n\tip link set { DEVICE | dev DEVICE | group DEVGROUP }\n\t\t\t[ { up | down } ]\n\t\t\t[ type TYPE ARGS ]\n\t\t[ arp { on | off } ]\n\t\t[ dynamic { on | off } ]\n\t\t[ multicast { on | off } ]\n\t\t[ allmulticast { on | off } ]\n\t\t[ promisc { on | off } ]\n\t\t[ trailers { on | off } ]\n\t\t[ carrier { on | off } ]\n\t\t[ txqueuelen PACKETS ]\n\t\t[ name NEWNAME ]\n\t\t[ address LLADDR ]\n\t\t[ broadcast LLADDR ]\n\t\t[ mtu MTU ]\n\t\t[ netns { PID | NAME } ]\n\t\t[ link-netns NAME | link-netnsid ID ]\n\t\t[ alias NAME ]\n\t\t[ vf NUM [ mac LLADDR ]\n\t\t\t [ vlan VLANID [ qos VLAN-QOS ] [ proto VLAN-PROTO ] ]\n\t\t\t [ rate TXRATE ]\n\t\t\t [ max_tx_rate TXRATE ]\n\t\t\t [ min_tx_rate TXRATE ]\n\t\t\t [ spoofchk { on | off} ]\n\t\t\t [ query_rss { on | off} ]\n\t\t\t [ state { auto | enable | disable} ]\n\t\t\t [ trust { on | off} ]\n\t\t\t [ node_guid EUI64 ]\n\t\t\t [ port_guid EUI64 ] ]\n\t\t[ { xdp | xdpgeneric | xdpdrv | xdpoffload } { off |\n\t\t\t  object FILE [ { section | program } NAME ] [ verbose ] |\n\t\t\t  pinned FILE } ]\n\t\t[ master DEVICE ][ vrf NAME ]\n\t\t[ nomaster ]\n\t\t[ addrgenmode { eui64 | none | stable_secret | random } ]\n\t\t[ protodown { on | off } ]\n\t\t[ protodown_reason PREASON { on | off } ]\n\t\t[ gso_max_size BYTES ] | [ gso_max_segs PACKETS ]\n\t\t[ gro_max_size BYTES ]\n\n\tip link show [ DEVICE | group GROUP ] [up] [master DEV] [vrf NAME] [type TYPE]\n\t\t[nomaster]\n\n\tip link xstats type TYPE [ ARGS ]\n\n\tip link afstats [ dev DEVICE ]\n\tip link property add dev DEVICE [ altname NAME .. ]\n\tip link property del dev DEVICE [ altname NAME .. ]\n\n\tip link help [ TYPE ]\n";
-        let node = build_node("link", page, None, "ip");
+        let node = build_node("link", page, None, "ip", &["link".into()]);
         let names: Vec<&str> = node.subcommands.iter().map(|c| c.name.as_str()).collect();
         assert!(!names.contains(&"link"), "{names:?}");
         assert!(
@@ -1426,9 +1428,74 @@ mod tests {
     }
 
     #[test]
+    fn inline_invocation_tables_use_the_probed_path_and_keep_wrapped_summaries() {
+        for words in [
+            vec![],
+            vec!["auth".into()],
+            vec!["account".into(), "auth".into()],
+        ] {
+            let invocation = std::iter::once("tool")
+                .chain(words.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(" ");
+            let synopsis = if words.is_empty() {
+                format!("{invocation} <command> [options]")
+            } else {
+                invocation.clone()
+            };
+            let raw = format!(
+                "=== NOTICE ===\nRead the command documentation before use.\n\
+                 === END NOTICE ===\n{synopsis}\n\nManage profiles\n\nCommands\n\
+                 \x20 {invocation} activate <name> [dir]  Bind a named profile\n\
+                 \x20                                           to a directory\n\
+                 \x20 {invocation} login                  Authenticate with the service\n\
+                 \x20 {invocation} acm                    acm\n\nOptions\n\
+                 \x20 --help  Show help\n"
+            );
+            let node = build_node(
+                words.last().map_or("tool", String::as_str),
+                &raw,
+                None,
+                "tool",
+                &words,
+            );
+            assert_eq!(
+                node.subcommands
+                    .iter()
+                    .map(|child| child.name.as_str())
+                    .collect::<Vec<_>>(),
+                ["activate", "login", "acm"],
+            );
+            assert_eq!(
+                node.subcommands[0].summary.as_ref().map(Text::as_str),
+                Some("Bind a named profile to a directory"),
+            );
+            assert_eq!(
+                node.subcommands[1].summary.as_ref().map(Text::as_str),
+                Some("Authenticate with the service"),
+            );
+            assert_eq!(
+                node.subcommands[2].summary.as_ref().map(Text::as_str),
+                Some("acm"),
+            );
+            assert!(node
+                .subcommands
+                .iter()
+                .all(|child| child.heading_attested && child.subcommands.is_empty()));
+            assert!(node
+                .positionals()
+                .all(|operand| operand.primary_name() != "name"));
+            assert_eq!(
+                node.subcommands[0].usage[0].as_str(),
+                format!("{invocation} activate <name> [dir]")
+            );
+        }
+    }
+
+    #[test]
     fn build_node_from_tar_fixture_has_flags_and_confidence() {
         let raw = fixture("tar_help.stdout");
-        let node = build_node("tar", &raw, None, "tar");
+        let node = build_node("tar", &raw, None, "tar", &[]);
         assert_eq!(node.name, "tar");
         assert!(node.flags().next().is_some());
         assert!(node.provenance.confidence.unwrap() > 0.0);
@@ -1445,8 +1512,8 @@ mod tests {
     #[test]
     fn unidentified_confidence_is_capped_but_identified_is_not() {
         let raw = fixture("tar_help.stdout");
-        let unidentified = build_node("tar", &raw, None, "tar");
-        let identified = build_node("tar", &raw, Some(Framework::GnuArgp), "tar");
+        let unidentified = build_node("tar", &raw, None, "tar", &[]);
+        let identified = build_node("tar", &raw, Some(Framework::GnuArgp), "tar", &[]);
         assert!(unidentified.provenance.confidence.unwrap() <= 0.5);
         assert!(
             identified.provenance.confidence.unwrap() > 0.5,
@@ -1462,7 +1529,7 @@ mod tests {
     fn usage_keeps_the_tools_own_column_spacing() {
         let raw = "Usage:  prog  [ -A|--autobackup y|n ] [    --reportformat basic|json ]\n\n\
                    Options:\n  -A, --autobackup y|n   back up\n";
-        let node = build_node("prog", raw, None, "prog");
+        let node = build_node("prog", raw, None, "prog", &[]);
         assert_eq!(
             node.usage,
             vec![mandible_core::Text::sanitize_preserving_layout(
@@ -1479,7 +1546,7 @@ mod tests {
     #[test]
     fn usage_expands_tabs_rather_than_passing_them_through() {
         let raw = "Usage:\tprog [OPTION...]\n\nOptions:\n  -a, --all   everything\n";
-        let node = build_node("prog", raw, None, "prog");
+        let node = build_node("prog", raw, None, "prog", &[]);
         assert_eq!(node.usage.len(), 1, "usage: {:?}", node.usage);
         assert!(!node.usage[0].as_str().contains('\t'));
         assert_eq!(node.usage[0].as_str(), "Usage:  prog [OPTION...]");
@@ -1491,7 +1558,7 @@ mod tests {
     #[test]
     fn structurally_implausible_output_degrades_to_verbatim() {
         let raw = "This tool prints only a friendly banner and nothing else.\nGoodbye.\n";
-        let node = build_node("mystery", raw, None, "mystery");
+        let node = build_node("mystery", raw, None, "mystery", &[]);
         assert_eq!(node.provenance.confidence, Some(0.0));
         assert!(!node.unparsed.is_empty());
         assert_eq!(node.unparsed.len(), 2);
@@ -1509,7 +1576,7 @@ mod tests {
     fn verbatim_fallback_preserves_the_authors_column_alignment() {
         let raw = " supported targets:\n  elf64-littleaarch64     elf64-bigaarch64\n\
                    \x20 elf32-littlearm         elf32-bigarm\n";
-        let node = build_node("ar", raw, None, "ar");
+        let node = build_node("ar", raw, None, "ar", &[]);
         assert!(!node.unparsed.is_empty(), "expected the verbatim fallback");
         let rendered: Vec<&str> = node.unparsed.iter().map(Text::as_str).collect();
         assert_eq!(rendered, raw.lines().collect::<Vec<_>>(), "{rendered:?}");
@@ -1526,19 +1593,19 @@ mod tests {
     #[test]
     fn structurally_plausible_output_never_carries_unparsed() {
         let raw = fixture("tar_help.stdout");
-        let node = build_node("tar", &raw, None, "tar");
+        let node = build_node("tar", &raw, None, "tar", &[]);
         assert!(node.unparsed.is_empty());
     }
 
     #[test]
     fn detected_framework_is_recorded_on_the_node() {
         let raw = fixture("tar_help.stdout");
-        let node = build_node("tar", &raw, Some(Framework::GnuArgp), "tar");
+        let node = build_node("tar", &raw, Some(Framework::GnuArgp), "tar", &[]);
         assert_eq!(
             node.detected_framework.as_deref(),
             Some(Framework::GnuArgp.name())
         );
-        let unidentified = build_node("tar", &raw, None, "tar");
+        let unidentified = build_node("tar", &raw, None, "tar", &[]);
         assert_eq!(unidentified.detected_framework, None);
     }
 

@@ -6290,3 +6290,14 @@ entry's `tools` field and nothing else. It does not get a new entry.
 - tools: elfedit, readelf, pngfix, sg_emc_trespass
 - handling: Fixed. A hanging-indent line under a usage line that does not start with the program name and is not a usage form is description when fewer than half its words are ALL-CAPS (`ELF` in a sentence); before, any ALL-CAPS word kept it in the usage form, where it invented a positional. Fixtures: `corpus/elfedit/2.42`, `corpus/readelf/2.42`, `corpus/pngfix/1.6.43`.
 - fleet: full-`PATH` sweep of 2310 tools, 2026-11-10: elfedit and readelf lose the invented `ELF` operand and gain their description; pngfix, sg_emc_trespass and sg_sanitize gain theirs. No flag lost.
+
+### S-282: repeated command paths beside inline summaries
+
+- id: S-282
+- looks like: |
+      Commands
+        cf auth activate <name> [dir]  Bind a named auth profile to a directory
+        cf auth login                  Authenticate with Cloudflare
+- tools: cf
+- handling: Each row repeats the probed path under a command heading. The column gap separates each invocation from its summary. A wrapped line continues that summary. The child keeps the invocation as its usage. Fixture: `corpus/cf/1.1.0`.
+- fleet: The capture contains 142 root commands and nine commands under `auth`.
